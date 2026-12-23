@@ -25,4 +25,4 @@ export function validatePostForm(values: PostFormInput) {
 }
 ```
 
-파일 업로드는 PDF인지와 파일 수·크기를 FE에서 먼저 알려 주되 최종 검사는 BE가 한다. 제한 값은 [미결 Q-14](../../../../docs/project/overview/02-open-questions.md)다.
+파일 업로드는 PDF인지와 파일 수·크기를 FE에서 먼저 알려 주되 최종 검사는 BE가 한다. 파일당 20MB, 게시글당 10개다. 300페이지 제한은 추출할 때 BE가 검사한다.

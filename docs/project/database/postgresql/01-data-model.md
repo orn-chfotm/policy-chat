@@ -2,7 +2,7 @@
 
 > 근거: 기술서 v6.0 §08, §09, §11, §14, §15
 
-기술서가 정한 것은 테이블, 핵심 컬럼, 제약이다. 컬럼 타입·길이·인덱스와 일부 상태 값은 기술서에 없으므로 마이그레이션 작성 전에 확정한다([overview/02-open-questions](../../overview/02-open-questions.md) Q-07). `published_by`는 사용자 결정으로 추가했다([overview/03-decisions](../../overview/03-decisions.md) D-04). PK는 `Long` IDENTITY, 생성/수정 시각은 `BaseTimeEntity`로 공통 상속한다([Entity 규칙](../../../../policy-chat-backend/.claude/rules/persistence/02-entity.md)). 마이그레이션은 Flyway OSS의 SQL migrate를 쓴다.
+기술서가 정한 것은 테이블, 핵심 컬럼, 제약이다. 상태 값과 길이는 [결정 D-15](../../overview/03-decisions.md)를 따르고, 구현한 컬럼은 마이그레이션 SQL이 기준이다. `indexing_jobs`, `audit_logs`와 `post_chunk_sources.bbox`는 아직 만들지 않았다. 쓰는 기능을 만들 때 추가한다. `published_by`는 사용자 결정으로 추가했다([overview/03-decisions](../../overview/03-decisions.md) D-04). PK는 `Long` IDENTITY, 생성/수정 시각은 `BaseTimeEntity`로 공통 상속한다([Entity 규칙](../../../../policy-chat-backend/.claude/rules/persistence/02-entity.md)). 마이그레이션은 Flyway OSS의 SQL migrate를 쓴다.
 
 ## 1. 테이블
 
@@ -43,6 +43,18 @@ QUEUED → RUNNING → VERIFYING → SUCCESS 또는 FAILED
 ```
 
 `FAILED`는 기존 `PUBLISHED` 글에 영향을 주지 않는다. 색인 작업 상태와 게시글 상태는 서로 다른 개념이다.
+
+### `boards.status`
+
+`ACTIVE` / `INACTIVE`. 챗봇 검색에는 영향을 주지 않는다.
+
+### `parse_jobs.state`
+
+```text
+PENDING → RUNNING → SUCCEEDED 또는 FAILED
+```
+
+서버가 멈춰 `RUNNING`으로 남은 작업은 다시 시작할 때 `PENDING`으로 되돌린다.
 
 ### `post_chunks.type`
 

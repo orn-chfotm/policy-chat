@@ -14,7 +14,7 @@
 | 마이그레이션 | Flyway OSS | `spring-boot-starter-flyway` + `flyway-database-postgresql` |
 | 모델 호출 | Spring AI 2.1.0 (Ollama) | 호출 어댑터로만 사용([연동](integration/01-external-port.md)) |
 | 검색 | Elastic Java Client | ES 서버와 호환되는 버전 |
-| PDF | PDFBox, Tabula-java | 두 라이브러리의 PDFBox 버전 충돌 확인 |
+| PDF | PDFBox, Tabula-java | 별도 프로세스(`parsing/extract`)에서만 쓴다 |
 | API 문서 | springdoc-openapi | |
 | 코드 생성 | Lombok | `@RequiredArgsConstructor`, `@NoArgsConstructor`만 |
 | 테스트 | JUnit 5, Mockito, AssertJ, Testcontainers | PostgreSQL, Elasticsearch |
@@ -35,9 +35,10 @@ cashnest에서 함께 동작한 조합에서 시작했다. 이 조합의 빌드�
 | PostgreSQL 이미지 | `postgres:16-alpine` |
 | Elasticsearch 서버 / Nori | 9.5.6 (`docker/elasticsearch/Dockerfile`) |
 | Elastic Java Client | 9.5.6 (Spring Boot 4.2.0이 관리) |
+| PDFBox / Tabula-java | 2.0.37 / 1.0.5 |
 
 - Spring Boot를 올리면 Elastic Java Client 버전이 바뀐다. ES 이미지도 같은 버전으로 맞춘다.
-- PDFBox와 Tabula-java는 아직 넣지 않았다. 버전은 [미결 Q-05](../../../docs/project/overview/02-open-questions.md)에서 정한다.
+- PDFBox는 2.x에 고정한다. Tabula-java 1.0.5가 2.x에 의존한다.
 
 ## 2. 패키지 구조 (DDD)
 

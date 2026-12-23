@@ -22,7 +22,7 @@
 | `GET /api/posts/{id}` | 게시글 단건과 파일 목록 **(추가)** |
 | `GET /api/posts/{id}/chunks` | 관리자용 청크 트리, 출처, 관계 **(추가)** |
 | `POST /api/posts/{id}/copy` | 같은 게시판의 원본 글 전체 복제. 새 postId와 청크 ID 반환 |
-| `POST /api/posts/{id}/files` | PDF 업로드 및 파싱 job. `202`. 파일 수·크기·mime 검증 |
+| `POST /api/posts/{id}/files` | PDF 업로드(multipart `files`, 여러 개) 및 파싱 job. `202`. 파일당 20MB·300페이지, 게시글당 10개 |
 | `GET /api/posts/{id}/parse-jobs` | 파일별 파싱 상태와 오류 **(추가)** |
 | `GET /api/posts/{postId}/files/{fileId}` | 파일 원본. 게시글 소속·권한 재검증 |
 | `PUT /api/posts/{id}/chunks` | DRAFT 계층 편집·직접 입력·청크 관계. 순환·소속·동시편집 검사 |
@@ -33,6 +33,16 @@
 | `POST /api/chat/query` | 질문, 제한 history. 출처 포함 응답 또는 SSE |
 
 **(추가)**는 기술서 API 표에 없어 사용자 결정으로 더한 것이다. 경로는 초안이며 구현 전에 확정한다. 권한 관리 API는 대상 사용자가 없으므로 사용자 식별을 도입할 때 만든다.
+
+### 구현한 API의 계약
+
+발행·Job·채팅을 뺀 위 API를 구현했다. 필드와 상태별 오류 코드는 로컬의 `/swagger-ui.html`에서 확인한다. 필드만으로 알 수 없는 규칙은 다음과 같다.
+
+- 청크 저장은 트리 전체를 보낸다. 요청에 없는 청크와 연결은 삭제한다. 순서는 목록 순서를 따른다.
+- 청크는 `key`로 가리킨다(`parentKey`, `sourceKey`, `targetKey`). 새 청크는 `id`가 없어도 부모나 연관 대상이 될 수 있다.
+- 조회에서 받은 `updatedAt`을 그대로 보낸다. 그 사이 다른 저장이나 텍스트 추출로 글이 바뀌었으면 409 `POST_EDIT_CONFLICT`다.
+- 승인과 복제는 대기·진행 중인 추출 작업이 있으면 409다. 실패한 작업은 막지 않는다. 관리자가 직접 입력해 채울 수 있다.
+- 승인하려면 본문이 있는 청크가 하나 이상 있어야 하고, `GROUP`이 아닌 청크의 본문이 비어 있으면 안 된다.
 
 ### 발행 요청 규칙
 

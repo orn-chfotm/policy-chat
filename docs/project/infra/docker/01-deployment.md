@@ -57,6 +57,7 @@ services:
 - backend 컨테이너에서 Ollama로는 `http://host.docker.internal:11434`로 접속한다. 컨테이너 안의 `localhost`는 개발 PC가 아니다.
 - 포트는 `127.0.0.1`에만 연다. ES도 Basic 라이선스로 실행한다.
 - 루트의 `docker-compose.yml`에 backend, PostgreSQL, Elasticsearch가 있다. 화면 두 개는 프로젝트를 만들 때 추가한다.
+- 올린 PDF 원본은 `post-files` 볼륨(`/data/files`)에 둔다.
 - ES 인증은 로컬에서만 끈다.
 
 ```text

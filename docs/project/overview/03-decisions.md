@@ -15,4 +15,4 @@
 | D-09 | `chunk_relations`와 드래그 앤 드롭 연결을 MVP에 넣는다. 자동 청킹은 초안이고 관리자가 수정·승인·ES 반영을 결정한다. 답변은 공식 문서의 확실한 근거로만 한다 | `chunk_relations`는 선택(§11), 고급 D&D는 후속(§29) | [backend/02-post-and-chunking](../backend/02-post-and-chunking.md), [ai/rag/01-query](../ai/rag/01-query.md) |
 | D-10 | 게시판 생성·조회, 글·청크 조회, 파싱 상태 조회, 색인 재시도 API를 추가한다 | API 표에 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
 | D-11 | 로컬은 app·PostgreSQL·ES를 하나의 Compose 프로젝트에서 목적별 컨테이너로 실행하고, Ollama는 개발 PC의 것을 쓴다. 로컬 임베딩은 `bge-m3` | 운영 배포만 기재(§24) | [infra/docker/01-deployment](../infra/docker/01-deployment.md) |
-| D-12 | 코드 폴더는 `policy-chat-backend/`, `policy-chat-admin-frontend/`(관리자), `policy-chat-user-frontend/`(채팅)이다. BE/FE 구현 규칙은 cashnest 문서를 바탕으로 각 폴더의 `docs/`에 둔다 | 폴더 구성 없음 | [docs/README](../../README.md) |
+| D-12 | 코드 폴더는 `policy-chat-backend/`, `policy-chat-admin-frontend/`(관리자), `policy-chat-user-frontend/`(채팅)이다. BE/FE 구현 규칙은 cashnest 문서를 바탕으로 각 폴더의 `.claude/rules/`에 둔다 | 폴더 구성 없음 | [docs/README](../../README.md) |

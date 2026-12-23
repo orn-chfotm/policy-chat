@@ -12,7 +12,7 @@
 
 | ID | 질문 | 배경 | 반영 문서 |
 |---|---|---|---|
-| Q-05 | Elasticsearch, Elastic Java Client, PDFBox, Tabula-java, TanStack Query, dnd-kit, PDF.js의 버전은? | 나머지는 cashnest의 조합을 시작 버전으로 정했다. 프로젝트 생성 때 고르고 빌드로 확인한다 | [architecture/02-tech-stack](../architecture/02-tech-stack.md) |
+| Q-05 | PDFBox, Tabula-java, TanStack Query, dnd-kit, PDF.js의 버전은? | Tabula-java 최신 1.0.5는 PDFBox 2.0.24에 의존한다. PDFBox 최신은 3.0.8, 2.x 최신은 2.0.37이라 Tabula를 쓰면 2.x로 맞추는 안을 검토해야 한다. 파싱 구현 때 정한다. FE 항목은 각 프로젝트 생성 때 정한다 | [architecture/02-tech-stack](../architecture/02-tech-stack.md) |
 
 ## 3. 데이터 모델
 

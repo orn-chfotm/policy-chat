@@ -14,7 +14,7 @@ const PROTECTED_IN_CMD = [
   /(^|[\s"'=:(\/])(?:\.\/)?docs\/README\.md/,
   /(^|[\s"'=:(\/])CLAUDE\.md/,
   /\.claude\/(?!worktrees\/)/,
-  /policy-chat-(?:backend|admin-frontend|user-frontend)\/docs\//,
+  /policy-chat-(?:backend|admin-frontend|user-frontend)\/\.claude\//,
 ];
 // Windows는 대소문자를 구분하지 않으므로 경로 패턴은 모두 대소문자 무시
 const PROTECTED_IN_CMD_CI = PROTECTED_IN_CMD.map((r) => new RegExp(r.source, "i"));
@@ -105,7 +105,7 @@ process.stdin.on("end", () => {
     const hit = targets.map(rel).find(isProtected);
     if (hit) deny(agent === "cto" ? `'${hit}': CTO도 Bash로 보호 경로를 수정할 수 없다. 승인된 제안의 파일은 Edit/Write로 수정한다.` : protectedMsg(hit));
     if (FILE_WRITE.test(cmd) && PROTECTED_IN_CMD_CI.some((r) => r.test(cmd))) {
-      deny("보호 경로(docs/project, docs/ai-process, docs/ai-feedback, 각 CLAUDE.md, 각 영역 docs, .claude)를 변경하는 명령으로 보여 차단했다. CTO도 Bash로는 변경할 수 없다. 읽기 목적이면 쓰기 명령 없이 다시 실행하라.");
+      deny("보호 경로(docs/project, docs/ai-process, docs/ai-feedback, 각 CLAUDE.md, 각 영역 .claude, .claude)를 변경하는 명령으로 보여 차단했다. CTO도 Bash로는 변경할 수 없다. 읽기 목적이면 쓰기 명령 없이 다시 실행하라.");
     }
     process.exit(0);
   }

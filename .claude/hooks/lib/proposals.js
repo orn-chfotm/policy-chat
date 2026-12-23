@@ -18,7 +18,7 @@ const PROTECTED = [
   /^docs\/ai-feedback\//i,
   /^docs\/README\.md$/i,
   /^CLAUDE\.md$/i,
-  /^policy-chat-(backend|admin-frontend|user-frontend)\/docs\//i,
+  /^policy-chat-(backend|admin-frontend|user-frontend)\/\.claude\//i,
   /^policy-chat-(backend|admin-frontend|user-frontend)\/CLAUDE\.md$/i,
   /^\.claude\/(?!worktrees\/)/i,
 ];

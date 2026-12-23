@@ -8,7 +8,7 @@
 
 - 관리·사용자 API는 `/api/**`로 제공한다.
 - 기술서의 `/internal/**` API는 만들지 않는다(3절).
-- 응답은 [공통 형식](../../../policy-chat-backend/docs/api/01-response.md)(`{ "data": ... }` / `FailResponse`)으로 감싼다. SSE와 파일은 감싸지 않는다.
+- 응답은 [공통 형식](../../../policy-chat-backend/.claude/rules/api/01-response.md)(`{ "data": ... }` / `FailResponse`)으로 감싼다. SSE와 파일은 감싸지 않는다.
 - 사용자 식별과 권한 검사는 현재 없다(D-03). 도입하면 권한은 서버가 계산한다. 클라이언트가 전달한 권한 목록은 신뢰하지 않는다.
 
 ## 2. 관리·사용자 API

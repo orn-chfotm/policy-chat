@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: policy-chat-backend
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate

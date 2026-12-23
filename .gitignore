@@ -1,0 +1,15 @@
+.idea/
+*.iml
+.env
+.env.*
+!.env.example
+build/
+.gradle/
+node_modules/
+.next/
+dist/
+.claude/settings.local.json
+.claude/worktrees/
+
+# hook이 자동으로 남기는 단계 기록
+docs/reports/steps/

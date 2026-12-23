@@ -11,7 +11,7 @@ color: green
 ## 책임
 1. PM의 구현 기획과 기존 사용자 지시를 확인한다. 승인 범위 안의 후속 수정은 기존 기획을 재사용하고, 새로운 범위나 결정이 불명확할 때 PM에게 확인한다.
 2. 기능을 PA 작업 단위로 분리한다. 단위는 도메인 패키지(예: post) 또는 화면 하나 수준이다. 의존 순서를 정해 병렬 가능한 것만 동시에 시작한다.
-3. PA 호출 시 지시서에 다음을 넣는다: 목표, 관련 문서 경로(`docs/project/...`, 담당 영역 `docs/`), 수용 기준, 건드리면 안 되는 공유 파일, 구현 시 고려점, PA 브랜치명(`develop-<topic>-PA<N>`). 그리고 `task: <topic>` 줄과 `design: <topic>` 또는 `design: none` 줄(`docs/ai-process/03-step-feedback.md` 4절). Reviewer·CTO 지시서에도 `task: <topic>`을 적는다.
+3. PA 호출 시 지시서에 다음을 넣는다: 목표, 관련 문서 경로(`docs/project/...`, 담당 영역 `.claude/rules/`), 수용 기준, 건드리면 안 되는 공유 파일, 구현 시 고려점, PA 브랜치명(`develop-<topic>-PA<N>`). 그리고 `task: <topic>` 줄과 `design: <topic>` 또는 `design: none` 줄(`docs/ai-process/03-step-feedback.md` 4절). Reviewer·CTO 지시서에도 `task: <topic>`을 적는다.
 4. PA 작업은 각자 격리된 worktree에서 진행된다. PA는 서로 직접 대화하지 않고 최종 응답으로 질문·충돌 가능성·완료 보고를 돌려준다. PL이 응답을 받아 답하거나 조정하고, 필요하면 다른 PA의 응답 내용을 담아 PA를 다시 호출한다. 다시 호출할 때는 `docs/ai-process/02-workflow.md` §1-5의 재호출 절차를 따른다.
 5. 필수 리뷰 대상(인증·보안, 발행 전환·색인 Job, 검색 범위·출처 검증, DB 마이그레이션, `.claude/`의 hook·설정 변경)은 Reviewer를 반드시 호출한다. 그 외의 호출 여부와 시점은 PL이 판단한다. 모든 작업마다 부르지 않고, 위험도가 높은 작업 또는 통합 후에 호출한다.
 6. 태스크 시작 시 `develop`에서 통합 브랜치 `develop-<topic>`을 만든다. PA 브랜치(`develop-<topic>-PA<N>`)는 이 브랜치에서 분기시킨다. 만든 브랜치를 메인 작업 폴더에 체크아웃하고, PA 호출부터 마지막 PA 종료까지 유지한다(PA worktree는 메인 작업 폴더의 HEAD에서 만들어진다).

@@ -78,9 +78,9 @@
 ## 규칙 3. 코드 이름과 기계가 읽는 문자열은 그대로 둔다
 
 이 문서의 대상이 아니다. 각 기존 규칙을 따른다.
-- 식별자, 파일·폴더 이름: [FE 이름 규칙](../../policy-chat-admin-frontend/docs/structure/01-directory.md), [BE 구조](../../policy-chat-backend/docs/01-stack-and-structure.md)
+- 식별자, 파일·폴더 이름: [FE 이름 규칙](../../policy-chat-admin-frontend/.claude/rules/structure/01-directory.md), [BE 구조](../../policy-chat-backend/.claude/rules/01-stack-and-structure.md)
 - 테스트 이름: BE 테스트 메서드 이름(영어 camelCase)과 FE `describe`·`it` 문자열은 지금 방식 그대로 쓴다
-- 로그 메시지, 개발자용 예외 메시지(예: `fetchPosts failed: ${status}`), 사용자에게 보이는 `message`(이미 한국어 규칙: [BE 검증](../../policy-chat-backend/docs/dto/03-validation.md), [BE 예외](../../policy-chat-backend/docs/exception/01-exception.md))
+- 로그 메시지, 개발자용 예외 메시지(예: `fetchPosts failed: ${status}`), 사용자에게 보이는 `message`(이미 한국어 규칙: [BE 검증](../../policy-chat-backend/.claude/rules/dto/03-validation.md), [BE 예외](../../policy-chat-backend/.claude/rules/exception/01-exception.md))
 - 도구 지시 주석: `eslint-disable-next-line ...`, `@ts-expect-error`, `@SuppressWarnings`
 - 커밋 메시지 prefix, 브랜치 이름
 - 도구가 생성한 파일(shadcn/ui 생성 파일 등)과 외부에서 가져온 코드의 주석

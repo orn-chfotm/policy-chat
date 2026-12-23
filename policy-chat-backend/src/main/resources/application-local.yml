@@ -1,0 +1,13 @@
+# 로컬 프로파일. 기본 주소는 PC에서 직접 실행할 때 쓰고, Compose는 환경 변수로 컨테이너 주소를 넣는다.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/policychat}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  elasticsearch:
+    uris: ${ES_URIS:http://localhost:9200}
+
+management:
+  endpoint:
+    health:
+      show-details: always

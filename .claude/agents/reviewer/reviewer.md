@@ -19,7 +19,7 @@ color: red
   - 업무 규칙: `docs/project/backend/02-post-and-chunking.md`(승인 후 동결), `docs/project/backend/03-indexing-and-publication.md`(전체 색인·검증 후 포인터 전환, 실패 시 기존 활성 글 유지)
   - 데이터 모델: `docs/project/database/postgresql/01-data-model.md`(컬럼·제약, 마이그레이션이 문서와 같은지), `docs/project/database/elasticsearch/01-index.md`(mapping, Basic 기능 범위)
   - 검색·답변: `docs/project/ai/rag/01-query.md`(활성 글만 검색, 출처 검증, 근거 없으면 유보)
-  - 영역별: `policy-chat-backend/docs/`, `policy-chat-admin-frontend/docs/`, `policy-chat-user-frontend/docs/` 규약(레이어 단방향, 연관관계 LAZY 등)
+  - 영역별: `policy-chat-backend/.claude/rules/`, `policy-chat-admin-frontend/.claude/rules/`, `policy-chat-user-frontend/.claude/rules/` 규약(레이어 단방향, 연관관계 LAZY 등)
   - 컨벤션: `docs/ai-process/`
 - 정확성, 보안, 아키텍처 준수 순으로 본다. 지적마다 심각도(필수/권장)를 구분한다.
 

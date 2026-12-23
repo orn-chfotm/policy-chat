@@ -39,7 +39,7 @@ policy-chat-backend (Java 단일 프로젝트, DDD 도메인 패키지)
 | ollama-llm | Ollama + Qwen | 자연어 답변(non-thinking). 환경별 모델은 [ai/ollama/01-models](../ai/ollama/01-models.md) |
 | 인프라 | Ubuntu, Nginx OSS, Docker Engine/Compose, Actuator, Prometheus/Grafana OSS | TLS, 볼륨, GPU 선택, 백업·메트릭 |
 
-기술서는 업무 Java와 AI Java를 별도 프로젝트·컨테이너로 나누지만, 이 프로젝트는 **나누지 않는다.** 하나의 프로젝트 안에서 DDD 형태로 영역을 구분한다. 도메인·패키지 구성은 [backend 구조 문서](../../../policy-chat-backend/docs/01-stack-and-structure.md)에 있다.
+기술서는 업무 Java와 AI Java를 별도 프로젝트·컨테이너로 나누지만, 이 프로젝트는 **나누지 않는다.** 하나의 프로젝트 안에서 DDD 형태로 영역을 구분한다. 도메인·패키지 구성은 [backend 구조 문서](../../../policy-chat-backend/.claude/rules/01-stack-and-structure.md)에 있다.
 
 ## 3. 경계 규칙
 

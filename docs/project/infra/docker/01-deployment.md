@@ -56,6 +56,13 @@ services:
 
 - backend 컨테이너에서 Ollama로는 `http://host.docker.internal:11434`로 접속한다. 컨테이너 안의 `localhost`는 개발 PC가 아니다.
 - 포트는 `127.0.0.1`에만 연다. ES도 Basic 라이선스로 실행한다.
-- Compose 파일은 아직 없다. 프로젝트를 생성할 때 만든다.
+- 루트의 `docker-compose.yml`에 backend, PostgreSQL, Elasticsearch가 있다. 화면 두 개는 프로젝트를 만들 때 추가한다.
+- ES 인증은 로컬에서만 끈다.
+
+```text
+.env.example을 .env로 복사하고 DB_PASSWORD를 채운다
+docker compose up -d --build --wait
+http://localhost:<BACKEND_PORT>/actuator/health 가 UP인지 확인한다
+```
 
 [infra/server/01-capacity](../server/01-capacity.md)의 사양·예산·목표를 로컬에 적용하지 않는다.

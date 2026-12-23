@@ -2,7 +2,7 @@
 
 > 근거: 기술서 v6.0 §08, §09, §11, §14, §15
 
-기술서가 정한 것은 테이블, 핵심 컬럼, 제약이다. 컬럼 타입·길이·인덱스와 일부 상태 값은 기술서에 없으므로 마이그레이션 작성 전에 확정한다([overview/02-open-questions](../../overview/02-open-questions.md) Q-07). `published_by`는 사용자 결정으로 추가했다([overview/03-decisions](../../overview/03-decisions.md) D-04). PK는 `Long` IDENTITY, 생성/수정 시각은 `BaseTimeEntity`로 공통 상속한다([Entity 규칙](../../../../policy-chat-backend/docs/persistence/02-entity.md)). 마이그레이션은 Flyway OSS의 SQL migrate를 쓴다.
+기술서가 정한 것은 테이블, 핵심 컬럼, 제약이다. 컬럼 타입·길이·인덱스와 일부 상태 값은 기술서에 없으므로 마이그레이션 작성 전에 확정한다([overview/02-open-questions](../../overview/02-open-questions.md) Q-07). `published_by`는 사용자 결정으로 추가했다([overview/03-decisions](../../overview/03-decisions.md) D-04). PK는 `Long` IDENTITY, 생성/수정 시각은 `BaseTimeEntity`로 공통 상속한다([Entity 규칙](../../../../policy-chat-backend/.claude/rules/persistence/02-entity.md)). 마이그레이션은 Flyway OSS의 SQL migrate를 쓴다.
 
 ## 1. 테이블
 

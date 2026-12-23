@@ -11,6 +11,9 @@ services:
       DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required in .env}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required in .env}
       ES_URIS: http://elasticsearch:9200
+      FILE_STORAGE_PATH: /data/files
+    volumes:
+      - post-files:/data/files
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:
@@ -54,5 +57,6 @@ services:
       retries: 30
 
 volumes:
+  post-files:
   postgres-data:
   elasticsearch-data:

@@ -1,0 +1,79 @@
+package com.easypolicy.parsing.service;
+
+import com.easypolicy.parsing.domain.ParseJob;
+import com.easypolicy.parsing.domain.ParseJobState;
+import com.easypolicy.parsing.dto.ParseJobResponse;
+import com.easypolicy.parsing.repository.ParseJobRepository;
+import com.easypolicy.post.domain.StoredFile;
+import com.easypolicy.post.dto.DraftChunk;
+import com.easypolicy.post.service.ChunkService;
+import com.easypolicy.post.service.ParsingStatusChecker;
+import com.easypolicy.post.service.PostFileService;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 텍스트 추출 작업의 상태를 짧은 트랜잭션으로 바꾼다. 추출은 이 트랜잭션 밖에서 한다. */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class ParseJobService implements ParsingStatusChecker {
+
+    private final ParseJobRepository parseJobRepository;
+    private final PostFileService postFileService;
+    private final ChunkService chunkService;
+
+    /** 저장한 파일을 게시글에 등록하고 파일마다 대기 작업을 만든다. 오류는 {@link PostFileService#register}와 같다. */
+    @Transactional
+    public List<ParseJobResponse> create(Long postId, List<StoredFile> files) {
+        List<ParseJob> jobs = postFileService.register(postId, files).stream()
+                .map(fileId -> ParseJob.create(postId, fileId))
+                .toList();
+        return parseJobRepository.saveAll(jobs).stream().map(ParseJobResponse::from).toList();
+    }
+
+    /** 게시글의 작업을 만든 순서로 조회한다. 게시글이 없으면 빈 목록이다. */
+    public List<ParseJobResponse> getAll(Long postId) {
+        return parseJobRepository.findByPostIdOrderByIdAsc(postId).stream().map(ParseJobResponse::from).toList();
+    }
+
+    @Override
+    public boolean isInProgress(Long postId) {
+        return parseJobRepository.existsByPostIdAndStateIn(postId,
+                List.of(ParseJobState.PENDING, ParseJobState.RUNNING));
+    }
+
+    /** 가장 오래 기다린 작업을 진행 중으로 바꾼다. 부르는 스레드가 하나라 잠그지 않는다. */
+    @Transactional
+    public Optional<ParseTask> startNext() {
+        return parseJobRepository.findFirstByStateOrderByIdAsc(ParseJobState.PENDING).map(job -> {
+            job.start();
+            return new ParseTask(job.getId(), job.getPostId(), job.getFileId(),
+                    postFileService.getStored(job.getPostId(), job.getFileId()).storageKey());
+        });
+    }
+
+    /** 초안 청크를 게시글에 붙이고 작업을 성공으로 끝낸다. 하나라도 실패하면 둘 다 남기지 않는다. */
+    @Transactional
+    public void succeed(ParseTask task, int pageCount, List<DraftChunk> drafts) {
+        chunkService.appendDraft(task.postId(), task.fileId(), pageCount, drafts);
+        parseJobRepository.findById(task.jobId()).orElseThrow().succeed();
+    }
+
+    @Transactional
+    public void fail(ParseTask task, String error) {
+        parseJobRepository.findById(task.jobId()).orElseThrow().fail(error);
+    }
+
+    /** 서버가 멈춰 진행 중으로 남은 작업을 대기로 되돌린다. backend는 하나만 실행한다. */
+    @Transactional
+    public void requeueInterrupted() {
+        parseJobRepository.findByState(ParseJobState.RUNNING).forEach(ParseJob::requeue);
+    }
+
+    /** 진행 중으로 바꾼 작업 하나. */
+    public record ParseTask(Long jobId, Long postId, Long fileId, String storageKey) {
+    }
+}

@@ -1,0 +1,61 @@
+package com.easypolicy.post.service;
+
+import com.easypolicy.post.domain.StoredFile;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/** 원본 파일을 디스크에 보관한다. 저장한 파일은 고치지 않는다. */
+@Component
+public class PostFileStorage {
+
+    private final Path root;
+
+    public PostFileStorage(@Value("${easy-policy.storage.path}") Path root) {
+        this.root = root.toAbsolutePath().normalize();
+    }
+
+    /** 새 이름으로 저장하고 SHA-256을 계산한다. 올린 파일 이름은 경로에 쓰지 않는다. */
+    public StoredFile store(InputStream input, String originalName, String mime) {
+        String storageKey = UUID.randomUUID().toString();
+        MessageDigest digest = sha256();
+        try {
+            Files.createDirectories(root);
+            Files.copy(new DigestInputStream(input, digest), resolve(storageKey));
+        } catch (IOException e) {
+            delete(storageKey);
+            throw new UncheckedIOException(e);
+        }
+        return new StoredFile(storageKey, originalName, mime, HexFormat.of().formatHex(digest.digest()));
+    }
+
+    public Path resolve(String storageKey) {
+        return root.resolve(storageKey);
+    }
+
+    /** 게시글에 등록하지 못한 파일을 지운다. */
+    public void delete(String storageKey) {
+        try {
+            Files.deleteIfExists(resolve(storageKey));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

@@ -5,3 +5,21 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 201MB # 20MB 파일 10개와 요청 형식의 여유분
+
+server:
+  tomcat:
+    max-swallow-size: 201MB # 크기 제한에 걸렸을 때 연결을 끊지 않고 400으로 응답한다
+
+easy-policy:
+  storage:
+    path: ${FILE_STORAGE_PATH:./data/files}
+    max-files-per-post: 10
+  parsing:
+    max-pages: 300
+    max-heap: 512m
+    timeout: 2m
+    poll-delay: 1s

@@ -24,6 +24,9 @@ public class ParseJob extends BaseTimeEntity {
     @Column(name = "job_id")
     private Long id;
 
+    /** 중단된 작업을 자동으로 다시 시작하는 상한. 관리자의 재시도는 막지 않는다. */
+    private static final int MAX_ATTEMPT = 3;
+
     @Column(nullable = false)
     private Long postId;
 
@@ -55,9 +58,16 @@ public class ParseJob extends BaseTimeEntity {
         this.attempt++;
     }
 
-    /** 서버가 멈춰 끝내지 못한 작업을 처음부터 다시 하게 한다. */
-    public void requeue() {
-        this.state = ParseJobState.PENDING;
+    /**
+     * 끝내지 못한 채 남은 작업을 처음부터 다시 하게 한다. 이미 {@value #MAX_ATTEMPT}번 시작했으면 같은 파일을 끝없이
+     * 반복하지 않게 실패로 끝낸다.
+     */
+    public void recover() {
+        if (attempt < MAX_ATTEMPT) {
+            this.state = ParseJobState.PENDING;
+        } else {
+            fail("처리가 반복해서 중단됐습니다. 잠시 뒤 다시 시도해주세요.");
+        }
     }
 
     /** 실패한 작업을 다시 대기시킨다. */

@@ -4,6 +4,7 @@ import com.easypolicy.board.service.BoardService;
 import com.easypolicy.global.error.exception.ApplicationException;
 import com.easypolicy.post.code.PostExceptionCode;
 import com.easypolicy.post.domain.Post;
+import com.easypolicy.post.dto.PostApproveRequest;
 import com.easypolicy.post.dto.PostCopyResponse;
 import com.easypolicy.post.dto.PostCreateRequest;
 import com.easypolicy.post.dto.PostDetailResponse;
@@ -98,13 +99,15 @@ public class PostService {
      *
      * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
      *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때,
+     *         {@code POST_EDIT_CONFLICT}: 조회한 뒤에 글이 바뀌었을 때,
      *         {@code POST_PARSING_IN_PROGRESS}: 텍스트 추출이 끝나지 않았을 때,
      *         {@code POST_CONTENT_INCOMPLETE}: 본문이 있는 청크가 없거나 {@code GROUP}이 아닌 청크의 본문이 비었을 때
      */
     @Transactional
-    public PostResponse approve(Long postId) {
+    public PostResponse approve(Long postId, PostApproveRequest request) {
         Post post = lock(postId);
         post.requireDraft();
+        post.requireUnchangedSince(request.updatedAt());
         requireParsingDone(postId);
         chunkService.requireComplete(postId);
         post.approve(Instant.now());

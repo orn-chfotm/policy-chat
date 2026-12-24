@@ -102,15 +102,24 @@ public class ParseJobService implements ParsingStatusChecker {
         parseJobRepository.findById(task.jobId()).orElseThrow().succeed();
     }
 
+    /**
+     * 진행 중인 작업을 실패로 끝낸다. 진행 중이 아니면 바꾸지 않는다. 성공은 저장됐는데 응답만 끊긴 작업을 실패로 덮으면
+     * 재시도할 때 청크가 두 번 붙는다.
+     */
     @Transactional
     public void fail(ParseTask task, String error) {
-        parseJobRepository.findById(task.jobId()).orElseThrow().fail(error);
+        parseJobRepository.findById(task.jobId())
+                .filter(job -> job.getState() == ParseJobState.RUNNING)
+                .ifPresent(job -> job.fail(error));
     }
 
-    /** 서버가 멈춰 진행 중으로 남은 작업을 대기로 되돌린다. backend는 하나만 실행한다. */
+    /**
+     * 진행 중으로 남은 작업을 {@link ParseJob#recover}로 정리한다. 처리 중인 작업이 없을 때만 부른다. backend는 하나만
+     * 실행한다.
+     */
     @Transactional
-    public void requeueInterrupted() {
-        parseJobRepository.findByState(ParseJobState.RUNNING).forEach(ParseJob::requeue);
+    public void recoverInterrupted() {
+        parseJobRepository.findByState(ParseJobState.RUNNING).forEach(ParseJob::recover);
     }
 
     /** 진행 중으로 바꾼 작업 하나. */

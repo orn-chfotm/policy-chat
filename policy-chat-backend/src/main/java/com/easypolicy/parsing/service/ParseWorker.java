@@ -7,7 +7,6 @@ import com.easypolicy.parsing.extract.PdfExtractProcess;
 import com.easypolicy.parsing.service.ParseJobService.ParseTask;
 import com.easypolicy.post.dto.DraftChunk;
 import com.easypolicy.post.service.PostFileStorage;
-import jakarta.annotation.PostConstruct;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -27,13 +26,10 @@ public class ParseWorker {
     private final PostFileStorage postFileStorage;
     private final PdfExtractProcess pdfExtractProcess;
 
-    @PostConstruct
-    void requeueInterrupted() {
-        parseJobService.requeueInterrupted();
-    }
-
     @Scheduled(fixedDelayString = "${easy-policy.parsing.poll-delay}")
     void runPending() {
+        // 워커가 하나라 지금 진행 중인 작업은 서버가 멈췄거나 결과를 저장하지 못해 남은 것이다
+        parseJobService.recoverInterrupted();
         Optional<ParseTask> task = parseJobService.startNext();
         while (task.isPresent()) {
             run(task.get());
@@ -52,7 +48,8 @@ public class ParseWorker {
         } catch (PdfExtractException e) {
             log.warn("parse job failed: jobId={}", task.jobId());
             parseJobService.fail(task, e.getMessage());
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // Error도 같은 파일로 되풀이될 수 있어 다시 대기시키지 않고 실패로 끝낸다
             log.error("parse job failed: jobId={}", task.jobId(), e);
             parseJobService.fail(task, "처리 중 오류가 발생했습니다. 파일을 다시 올려주세요.");
         }

@@ -1,6 +1,7 @@
 package com.easypolicy;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -23,6 +24,8 @@ public class ElasticsearchTestConfiguration {
                 .asCompatibleSubstituteFor("docker.elastic.co/elasticsearch/elasticsearch"))
                 .withEnv("xpack.license.self_generated.type", "basic")
                 .withEnv("xpack.security.enabled", "false")
-                .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m");
+                .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
+                // 부하가 없어도 시작에 40초 넘게 걸려 기본 대기 60초로는 모자란다
+                .withStartupTimeout(Duration.ofMinutes(3));
     }
 }

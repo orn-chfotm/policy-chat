@@ -27,7 +27,7 @@
 ## 2. 새 프로젝트에 적용
 
 1. 루트 `.claude/`를 복사한다. `settings.local.json`은 개인 설정이라 뺀다. `.claude/` 안은 고치지 않는다. 대상에 이미 `.claude/settings.json`이 있으면 덮어쓰지 말고 `hooks`를 합친다.
-2. 루트에 `harness.config.json`을 만든다. 없거나 잘못되면 hook이 커밋·병합을 차단하고, PL·PA 단계를 성공으로 기록하지 않는다.
+2. 루트에 `harness.config.json`을 만든다. 없거나 잘못되면 hook이 커밋·병합을 차단하고, PL·PA 단계를 성공으로 기록하지 않으며, 서브에이전트의 파일 쓰기도 막는다.
    ```json
    {
      "branches": { "integration": "develop", "release": "main" },
@@ -36,6 +36,7 @@
    ```
    - `branches`: 작업을 모으는 브랜치와 안정 브랜치. 리뷰를 통과한 내용만 들어간다.
    - `testRequiredDirs`: 변경하면 테스트 통과가 필수인 폴더. 실제로 있는 폴더를 끝에 `/` 없이 적는다.
+   - `protectedDirs`(선택): 공통 보호 경로 말고도 CTO만 고칠 수 있게 할 폴더. 코드 규칙을 `<코드 폴더>/docs/`에 두는 프로젝트는 그 폴더를 적는다.
 3. 루트 `CLAUDE.md`에 프로젝트 소개와 아래 규칙을 적는다.
    ```markdown
    - 구현 작업은 [작업 절차](.claude/docs/ai-process/02-workflow.md)에 따라 역할 에이전트를 호출해 진행한다.
@@ -48,7 +49,7 @@
    - 기존 저장소: 통합 브랜치가 없으면 안정 브랜치에서 만든다. 통합 브랜치에서 `develop-harness`를 만들어 커밋하고, 리뷰를 통과한 뒤 병합한다. 통합 브랜치에 바로 커밋하면 hook이 차단한다.
 6. 새 세션에서 역할을 한 번 호출해 `docs/reports/steps/<role>/`에 기록이 남는지 확인한다.
 
-Node.js와 git이 필요하다. 디자인 시안 캡처는 Windows의 Edge·Chrome 경로만 찾는다(`.claude/hooks/steps/design.js`).
+Node.js와 git이 필요하다. Windows에서는 `git config core.longpaths true`를 실행한다([이유](02-workflow.md)). 디자인 시안 캡처는 Windows의 Edge·Chrome 경로만 찾는다(`.claude/hooks/steps/design.js`).
 
 ## 3. git에 올리지 않는 폴더
 

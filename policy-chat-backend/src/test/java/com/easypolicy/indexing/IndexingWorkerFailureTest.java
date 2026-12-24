@@ -26,13 +26,17 @@ import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.stubbing.Stubber;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /** 색인이 실패해도 기존 글이 유지된다(C1~C4). */
+@ExtendWith(OutputCaptureExtension.class)
 class IndexingWorkerFailureTest extends IndexingWorkerTestSupport {
 
     @ParameterizedTest
@@ -255,7 +259,7 @@ class IndexingWorkerFailureTest extends IndexingWorkerTestSupport {
 
     @ParameterizedTest
     @ValueSource(strings = {"runtime", "error"})
-    void failsUnexpectedErrorAndContinuesWithNextJob(String kind) throws Exception {
+    void failsUnexpectedErrorAndContinuesWithNextJob(String kind, CapturedOutput output) throws Exception {
         long boardId = createBoard();
         long old = publishedPost(boardId);
         long failing = postWith(boardId, contents(SECRET));
@@ -280,6 +284,7 @@ class IndexingWorkerFailureTest extends IndexingWorkerTestSupport {
         assertOldKept(boardId, old);
         assertThat(jobRow(otherJob)).containsEntry("state", "SUCCESS");
         assertThat(activePostId(otherBoard)).isEqualTo(other);
+        assertThat(output.getAll()).doesNotContain(SECRET);
     }
 
     private void failSearch(String operation, Stubber stubber) {

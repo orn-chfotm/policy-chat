@@ -89,8 +89,9 @@ class IndexingWorkerInputLimitTest extends IndexingWorkerTestSupport {
 
     @Test
     void cutsLongTitlesAtFiftyCharactersWithinColumnLength() throws Exception {
+        // 50자 뒤는 안내 문구에 없는 글자로 채워, 잘리지 않으면 드러나게 한다
         String[] nodes = IntStream.range(0, 7)
-                .mapToObj(i -> chunk("k" + i, null, "CONTENT", i + "가".repeat(49) + "나".repeat(150),
+                .mapToObj(i -> chunk("k" + i, null, "CONTENT", i + "가".repeat(49) + "힣".repeat(150),
                         OVER + SECRET + " 규정 ".repeat(10 - i)))
                 .toArray(String[]::new);
         long postId = postWith(createBoard(), nodes);
@@ -99,7 +100,7 @@ class IndexingWorkerInputLimitTest extends IndexingWorkerTestSupport {
         long jobId = publishAndRun(postId);
 
         String error = assertFailed(jobId);
-        assertThat(error).startsWith(PREFIX).endsWith(" 외 2개" + SUFFIX).doesNotContain("나");
+        assertThat(error).startsWith(PREFIX).endsWith(" 외 2개" + SUFFIX).doesNotContain("힣");
         for (int i = 0; i < 5; i++) {
             assertThat(error).contains(i + "가".repeat(49));
         }

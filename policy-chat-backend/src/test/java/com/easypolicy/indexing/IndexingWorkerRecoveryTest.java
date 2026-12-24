@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.never;
@@ -121,6 +122,8 @@ class IndexingWorkerRecoveryTest extends IndexingWorkerTestSupport {
     void failsJobAfterFourRuns(String state) throws Exception {
         long boardId = createBoard();
         long old = publishedPost(boardId);
+        // 준비에서 기존 글을 색인한 호출은 뺀다
+        clearInvocations(embeddingPort);
         long next = postWith(boardId, contents(SECRET));
         long jobId = requestPublish(next);
         abandon(jobId, state, 4);

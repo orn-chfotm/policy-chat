@@ -7,14 +7,15 @@
 const fs = require("fs");
 const path = require("path");
 const { isProtected, isApprovedTarget, proposalDir } = require("./lib/proposals");
+const { WORKTREES, projectRoot } = require("./lib/project");
 
 // Bash 명령 문자열 안에서 보호 경로를 찾는 패턴 (상대/절대 경로 모두)
 const PROTECTED_IN_CMD = [
-  /(^|[\s"'=:(\/])(?:\.\/)?docs\/(?:project|ai-process|ai-feedback)\//,
+  /(^|[\s"'=:(\/])(?:\.\/)?docs\/(?:project|reference|ai-feedback)\//,
   /(^|[\s"'=:(\/])(?:\.\/)?docs\/README\.md/,
   /(^|[\s"'=:(\/])CLAUDE\.md/,
-  /\.claude\/(?!worktrees\/)/,
-  /policy-chat-(?:backend|admin-frontend|user-frontend)\/\.claude\//,
+  /(^|[\s"'=:(\/])(?:\.\/)?harness\.config\.json/,
+  /\.claude\//,
 ];
 // Windows는 대소문자를 구분하지 않으므로 경로 패턴은 모두 대소문자 무시
 const PROTECTED_IN_CMD_CI = PROTECTED_IN_CMD.map((r) => new RegExp(r.source, "i"));
@@ -73,16 +74,17 @@ process.stdin.on("end", () => {
 
   // 현재 폴더(cwd)는 하위 폴더일 수 있으므로 프로젝트 루트를 우선한다
   const slash = (v) => String(v || "").replace(/\\/g, "/").replace(/\/+$/, "");
-  const projectDir = slash(process.env.CLAUDE_PROJECT_DIR || input.cwd).replace(/\/\.claude\/worktrees\/.*$/i, "");
+  const projectDir = slash(projectRoot(input));
   const roots = [projectDir, slash(input.cwd)].filter(Boolean);
   const rel = (target) => {
     // `.`, `..`, `//` 같은 우회 표기를 먼저 정규화한다
     let p = path.posix.normalize(String(target).replace(/\\/g, "/"));
-    // worktree 경로(.claude/worktrees/<name>/)와 프로젝트 루트를 벗겨 상대 경로로 만든다
-    p = p.replace(/^.*?\.claude\/worktrees\/[^/]+\//i, "");
+    // Git Bash 경로(/d/project)를 Windows 경로로 바꾼다
+    if (process.platform === "win32") p = p.replace(/^\/([a-zA-Z])\//, "$1:/");
+    // 프로젝트 루트와 worktree 경로(worktrees/<name>/)를 벗겨 상대 경로로 만든다
     const root = roots.find((r) => p.toLowerCase().startsWith(r.toLowerCase() + "/"));
     if (root) p = p.slice(root.length + 1);
-    return p.replace(/^\.\//, "");
+    return p.replace(/^\.\//, "").replace(new RegExp(`^${WORKTREES}/[^/]+/`, "i"), "");
   };
   const protectedMsg = (p) =>
     agent === "cto"
@@ -114,7 +116,7 @@ process.stdin.on("end", () => {
     const hit = targets.map(rel).find(isProtected);
     if (hit) deny(agent === "cto" ? `'${hit}': CTO도 Bash로 보호 경로를 수정할 수 없다. 승인된 제안의 파일은 Edit/Write로 수정한다.` : protectedMsg(hit));
     if (FILE_WRITE.test(cmd) && PROTECTED_IN_CMD_CI.some((r) => r.test(cmd))) {
-      deny("보호 경로(docs/project, docs/ai-process, docs/ai-feedback, 각 CLAUDE.md, 각 영역 .claude, .claude)를 변경하는 명령으로 보여 차단했다. CTO도 Bash로는 변경할 수 없다. 읽기 목적이면 쓰기 명령 없이 다시 실행하라.");
+      deny("보호 경로(docs/project, docs/reference, docs/ai-feedback, docs/README.md, harness.config.json, 모든 CLAUDE.md와 .claude)를 변경하는 명령으로 보여 차단했다. CTO도 Bash로는 변경할 수 없다. 읽기 목적이면 쓰기 명령 없이 다시 실행하라.");
     }
     process.exit(0);
   }

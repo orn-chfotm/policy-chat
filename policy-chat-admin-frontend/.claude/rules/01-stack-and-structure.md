@@ -58,4 +58,4 @@ policy-chat-admin-frontend/
 - 브라우저는 상대 경로 `/api`로 요청하고 Next.js `rewrites`가 backend로 보낸다. backend 주소는 환경변수 `BE_INTERNAL_URL`에 둔다.
 - 브라우저는 backend API만 부른다. ES·PostgreSQL·Ollama를 직접 부르지 않는다.
 - 로그인 화면과 사용자 식별은 현재 없다. 필요해지면 인증 문서를 추가한다.
-- 주석·TSDoc은 한글로 쓴다([기준](../../../docs/ai-process/05-code-language.md)).
+- 주석·TSDoc은 한글로 쓴다([기준](../../../.claude/docs/ai-process/05-code-language.md)).

@@ -3,8 +3,9 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
+const { loadConfig, ensureIgnored } = require("./project");
 
-const PROTECTED_BRANCHES = ["develop", "main"];
+const protectedBranches = (root) => Object.values(loadConfig(root).branches);
 const approvedFile = (root) => path.join(root, "docs/reports/steps/reviewer/approved.json");
 
 // 실패하면 null
@@ -27,6 +28,7 @@ function readApproved(root) {
 
 function recordApproved(root, branch, commit) {
   const file = approvedFile(root);
+  ensureIgnored(path.join(root, "docs/reports/steps"));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify([...readApproved(root), { branch, commit }], null, 2) + "\n");
 }
@@ -34,11 +36,11 @@ function recordApproved(root, branch, commit) {
 const isAncestor = (root, a, b) => git(root, ["merge-base", "--is-ancestor", a, b]) !== null;
 
 // 통과한 커밋이거나, 그 뒤에 docs/reports/만 바뀐 커밋(리뷰 보고서 커밋)이면 true.
-// 이미 develop·main에 있는 커밋도 true
+// 이미 보호 브랜치(develop·main)에 있는 커밋도 true
 function isReviewed(root, ref) {
   const sha = git(root, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
   if (!sha) return false;
-  if (PROTECTED_BRANCHES.some((b) => isAncestor(root, sha, `refs/heads/${b}`))) return true;
+  if (protectedBranches(root).some((b) => isAncestor(root, sha, `refs/heads/${b}`))) return true;
   return readApproved(root).some(({ commit }) => {
     if (commit === sha) return true;
     if (!isAncestor(root, commit, sha)) return false;
@@ -47,4 +49,4 @@ function isReviewed(root, ref) {
   });
 }
 
-module.exports = { PROTECTED_BRANCHES, git, isAncestor, isReviewed, recordApproved };
+module.exports = { protectedBranches, git, isAncestor, isReviewed, recordApproved };

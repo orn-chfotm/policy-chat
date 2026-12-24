@@ -83,6 +83,6 @@ global   → (도메인을 import하지 않는다)
 | JSON | Jackson 3. `ObjectMapper` 등은 `tools.jackson.*`, 어노테이션은 `com.fasterxml.jackson.annotation` |
 | JPA | `spring.jpa.open-in-view: false` |
 | 설정 | `application.yml`(공통), `application-local.yml`, `application-prod.yml`. 프로파일은 실행할 때 지정하고 비밀값은 커밋하지 않는다 |
-| 모델 설정 | 모델명·endpoint·`num_ctx` 등은 프로파일별 yml에 둔다. 코드에 적지 않는다 |
+| 모델 설정 | 환경마다 다른 값(endpoint, 답변 생성 모델 등)은 프로파일별 yml에, 임베딩 모델처럼 모든 환경에서 같은 값은 `application.yml`에 둔다. 코드에 적지 않는다 |
 | 로그 | 규정 본문, 질문, 프롬프트, 답변을 남기지 않는다 |
 | 주석 | 한글. 영어는 식별자·기술 용어에만 ([기준](../../../docs/ai-process/05-code-language.md)) |

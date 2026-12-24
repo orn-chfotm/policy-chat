@@ -62,6 +62,15 @@ process.stdin.on("end", () => {
     if (/(^|\/)docs\/artifacts\/design\/[^/]+\/selection\.json$/i.test(file)) deny(SELECTION_MSG);
   }
 
+  // 리뷰 통과 기록은 reviewer 단계 hook만 쓴다
+  const APPROVED_MSG = "approved.json(리뷰 통과 기록)은 reviewer 단계 hook만 쓴다. 리뷰가 필요하면 최종 응답으로 상위에 보고하라.";
+  if (input.tool_name === "Bash") {
+    const c = cleanCmd(String(requested.command || "").replace(/\\/g, "/"));
+    if (/reviewer\/approved\.json/i.test(c) && (FILE_WRITE.test(c) || />>?\s*["']?[^\s;&|)<>]*approved\.json/i.test(c))) deny(APPROVED_MSG);
+  } else if (/(^|\/)docs\/reports\/steps\/reviewer\/approved\.json$/i.test(path.posix.normalize(String(requested.file_path || requested.notebook_path || "").replace(/\\/g, "/")))) {
+    deny(APPROVED_MSG);
+  }
+
   // 현재 폴더(cwd)는 하위 폴더일 수 있으므로 프로젝트 루트를 우선한다
   const slash = (v) => String(v || "").replace(/\\/g, "/").replace(/\/+$/, "");
   const projectDir = slash(process.env.CLAUDE_PROJECT_DIR || input.cwd).replace(/\/\.claude\/worktrees\/.*$/i, "");
@@ -78,7 +87,7 @@ process.stdin.on("end", () => {
   const protectedMsg = (p) =>
     agent === "cto"
       ? `'${p}'는 사용자가 승인한 제안의 대상 파일이 아니다. docs/reports/cto/proposals/<id>/proposal.json으로 제안하고 승인을 받은 뒤 수정하라.`
-      : `'${p}'는 CTO만 수정할 수 있다. 수정이 필요하면 PL을 통해 CTO에게 요청하라. 보고서/산출물은 docs/reports/, docs/artifacts/ 에 작성한다.`;
+      : `'${p}'는 CTO만 수정할 수 있다. 수정이 필요하면 최종 응답으로 상위에 요청하라. 보고서/산출물은 docs/reports/, docs/artifacts/ 에 작성한다.`;
   const RECORD_MSG = "제안의 decision.json은 사용자의 답을 받은 메인 세션만, result.json은 cto 단계 hook만 쓴다. 결정이 필요하면 작업을 마치고 상위에 보고하라.";
   const READONLY_MSG = "Reviewer는 읽기 전용이다. 코드를 수정하지 말고 지적만 하라. 보고서는 docs/reports/review/ 에만 쓸 수 있다.";
 

@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 // PreToolUse hook (Bash|PowerShell): Reviewer를 통과하지 않은 내용이 develop·main에 들어가는 것을 막는다.
 // 메인 세션과 모든 서브에이전트에 적용한다. develop-<topic>과 PA 브랜치의 커밋은 리뷰할 최종본을 만드는 데 필요하므로 막지 않는다.
-// 명령 문자열 검사라 스크립트 파일·별칭·변수로 감싼 git 명령, `gh pr merge`, GitHub 화면의 병합은 확인하지 못한다.
+// 명령 문자열 검사라 스크립트 파일·별칭·변수·`bash -c`·`eval`로 감싼 git 명령, `gh pr merge`, GitHub 화면의 병합은 확인하지 못한다.
+// hook이 시간 초과로 끝나거나 실행되지 않으면 명령은 막히지 않는다.
 const path = require("path");
 const { PROTECTED_BRANCHES, git, isAncestor, isReviewed } = require("./lib/reviews");
 
 const GLOBAL_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
 const MERGE_VALUE_OPTIONS = ["-m", "-F", "-s", "-X", "--file", "--strategy", "--strategy-option", "--into-name", "--cleanup"];
+const REBASE_VALUE_OPTIONS = ["--onto", "-s", "-X", "-x", "--exec", "--strategy", "--strategy-option"];
+// git 앞에 올 수 있는 셸 예약어와 실행 접두어
+const PREFIXES = /^(?:if|then|elif|else|while|until|do|!|time|env|command|exec|nohup|sudo|timeout|nice)$/;
+// 따옴표 안은 그대로 두고 리다이렉트(2>&1, > file, < file)만 지운다
+const REDIRECT = /("(?:\\.|[^"\\])*"|'[^']*')|(?:(?<![^\s;|&(){}])\d|&)?(?:>>?|<{1,3})(?:&[\d-]|[|-]?[ \t]*(?:"[^"]*"|'[^']*'|[^\s;|&(){}<>]+))/g;
 // 이 브랜치에서 새 내용을 직접 만드는 명령
 const WRITES = ["commit", "cherry-pick", "rebase", "revert", "am"];
 
@@ -22,10 +28,11 @@ function deny(why) {
 }
 
 // 명령을 연산자로 나누고 토큰으로 자른다. 따옴표 안의 연산자는 나누지 않는다
-function segments(cmd) {
+function segments(raw) {
+  const cmd = raw.replace(/\\\r?\n/g, " ").replace(REDIRECT, (_, quoted) => quoted ?? " ");
   const list = [[]];
-  for (const m of cmd.matchAll(/&&|\|\||[;|\n&(){}]|(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s;|&(){}"'\\])+/g)) {
-    if (/^(?:&&|\|\||[;|\n&(){}])$/.test(m[0])) list.push([]);
+  for (const m of cmd.matchAll(/&&|\|\||[;|\n&(){}`]|(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s;|&(){}`"'\\])+/g)) {
+    if (/^(?:&&|\|\||[;|\n&(){}`])$/.test(m[0])) list.push([]);
     else list[list.length - 1].push(m[0].replace(/"((?:\\.|[^"\\])*)"|'([^']*)'/g, (_, a, b) => a ?? b));
   }
   return list.filter((tokens) => tokens.length);
@@ -50,12 +57,17 @@ function check(cmd, cwd, root) {
     return out && path.resolve(dir, out).toLowerCase();
   };
   const project = commonDir(root);
+  const inProject = (dir) => /[$~]/.test(dir) || !path.relative(root, dir).match(/^\.\.|^[a-zA-Z]:/);
   let dir = cwd;
   // 같은 명령 안의 checkout·switch 결과를 폴더별로 기억한다
   const switched = new Map();
 
   for (const tokens of segments(cmd)) {
-    while (/^\w+=/.test(tokens[0] || "")) tokens.shift();
+    // 접두어의 옵션과 값(예: timeout -k 5 60)도 함께 벗긴다
+    for (let prefixed = false; tokens.length; tokens.shift()) {
+      if (PREFIXES.test(tokens[0])) prefixed = true;
+      else if (!/^\w+=/.test(tokens[0]) && !(prefixed && /^(?:-|\d)/.test(tokens[0]))) break;
+    }
     if (/^(cd|Set-Location|pushd)$/i.test(tokens[0] || "")) {
       const target = positionals(tokens.slice(1))[0];
       if (target) dir = resolveDir(dir, target);
@@ -72,7 +84,8 @@ function check(cmd, cwd, root) {
     const sub = tokens[i];
     const args = tokens.slice(i + 1);
     const repo = commonDir(target);
-    if (repo && repo !== project) continue; // 다른 저장소
+    // 다른 저장소이거나, 이 프로젝트 밖의 확인할 수 없는 경로(방금 만든 폴더 등)
+    if (repo ? repo !== project : !inProject(target)) continue;
 
     // 브랜치를 직접 옮기는 명령
     if (sub === "push" || sub === "fetch") {
@@ -86,13 +99,17 @@ function check(cmd, cwd, root) {
     if (sub === "checkout" || sub === "switch") {
       const reset = args.findIndex((a) => /^(-B|-C|--force-create)$/.test(a));
       if (reset >= 0 && isProtected(args[reset + 1])) deny(`git ${sub} ${args[reset]} ${args[reset + 1]}`);
-      const name = positionals(args)[0];
-      if (name && !args.includes("--") && (reset >= 0 || args.some((a) => /^(-b|-c|--create)$/.test(a)) || git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`]) !== null)) {
+      // 이름 뒤에 다른 인자가 있으면(git checkout develop <파일>) 브랜치 전환이 아니다
+      const [name, ...files] = positionals(args);
+      const creates = args.some((a) => /^(-b|-c|--create)$/.test(a));
+      if (name && !args.includes("--") && (reset >= 0 || creates || (!files.length && git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`]) !== null))) {
         switched.set(target.toLowerCase(), name);
       }
       continue;
     }
 
+    // git rebase <기준> <브랜치>는 현재 브랜치와 관계없이 <브랜치>를 고친다
+    if (sub === "rebase" && isProtected(positionals(args, REBASE_VALUE_OPTIONS)[1])) deny("develop·main을 git rebase로 고친다");
     if (sub !== "merge" && sub !== "pull" && sub !== "reset" && !WRITES.includes(sub)) continue;
     const branch = switched.get(target.toLowerCase()) ?? git(target, ["branch", "--show-current"]);
     if (branch === null) deny(`작업 폴더를 확인할 수 없다(${target}). 경로를 변수 없이 적는다`);

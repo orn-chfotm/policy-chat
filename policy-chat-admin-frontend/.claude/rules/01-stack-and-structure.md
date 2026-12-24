@@ -31,7 +31,14 @@ cashnest의 조합을 시작점으로 쓰고 프로젝트 생성 때 빌드로 �
 | axios | 1.21.1 |
 | vitest / jsdom | 5.1.2 / 31.0.1 |
 
-TanStack Query, dnd-kit, PDF.js는 cashnest에서 쓰지 않아 버전을 새로 정한다.
+TanStack Query 5.108.9, dnd-kit core 6.3.1 / sortable 10.0.0, PDF.js 6.5.438은 cashnest에서 쓰지 않아 새로 정했다. 전체 버전은 `package.json`이 기준이다.
+
+shadcn CLI로 컴포넌트를 추가하면 `cn` 패키지가 함께 설치된다. 지우고 `@/shared/lib/cn`을 import하게 고친다.
+
+### 실행
+
+- `npm run dev`는 `BE_INTERNAL_URL`이 필요하다. `.env.example`을 `.env.local`로 복사한다.
+- 확인은 `npm run typecheck`, `npm test`, `npm run build`로 한다.
 
 ## 2. 구조
 

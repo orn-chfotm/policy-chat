@@ -5,6 +5,7 @@
 !.env.example
 build/
 .gradle/
+policy-chat-backend/data/
 node_modules/
 .next/
 dist/

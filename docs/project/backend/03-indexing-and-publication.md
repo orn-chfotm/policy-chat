@@ -1,6 +1,6 @@
 # 색인과 발행
 
-> 근거: 기술서 v6.0 §10, §13, §14, §15 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-02, D-05, D-08
+> 근거: 기술서 v6.0 §10, §13, §14, §15 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-02, D-05, D-08, D-24, D-26, D-27
 
 ## 1. 원칙
 
@@ -37,6 +37,8 @@
 본문: 부모 사망 시 경조사 휴가 ...
 ```
 
+입력이 임베딩 모델의 한도를 넘으면 자르거나 나누지 않는다. 발행을 실패시키고 어느 청크인지 알린다(D-26). Ollama는 기본 설정에서 긴 입력을 오류 없이 자르므로 `truncate: false`로 호출한다.
+
 대상 청크 유형은 [backend/02-post-and-chunking](02-post-and-chunking.md) 4절을 따른다.
 
 ## 4. 검증 (통과해야 발행)
@@ -63,10 +65,21 @@
 | 재시도 | 수정 없는 같은 승인 글과 같은 모델로 멱등 재시도(`postId:chunkId` upsert) |
 | 동시성 | 게시판별 활성 Job 최대 1개, bounded worker pool |
 
-lease 시간, heartbeat 주기, 재시도 횟수는 기술서에 없다([overview/02-open-questions](../overview/02-open-questions.md) Q-14).
+기술서에 없는 값은 아래로 시작하고 실측한 뒤 설정으로 조정한다(D-27).
+
+| 항목 | 시작값 |
+|---|---|
+| lease / heartbeat | 2분 / 30초 |
+| 외부 호출 자동 재시도 | 최초 호출 뒤 최대 3회, 간격을 늘려 가며 |
+| 중단된 Job 다시 가져오기 | 최대 3회, 넘으면 `FAILED` |
+| 임베딩 묶음 / 제한 시간 | 청크 4개 / 2분 |
+| ES 제한 시간 | 30초 |
+| 동시에 처리하는 Job | 1개 |
+| 이전 글의 ES 문서 삭제 | 전환 5분 뒤 |
 
 ## 7. 정리와 복원
 
+- ES에는 발행 중인 글의 청크만 둔다(D-24).
 - 전환 후 이전 글의 ES 문서를 해당 `boardId + postId` 조건으로 삭제한다. 삭제 전에 활성 포인터를 다시 확인하고, 진행 중 요청의 grace와 이전 writer 종료를 확인한다.
 - 정리에 실패하면 정리를 재시도한다. PostgreSQL 원본은 보존한다.
 - 과거 글 재발행은 8절을 따른다.

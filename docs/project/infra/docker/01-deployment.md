@@ -9,7 +9,7 @@
 | 컨테이너 | 내부 포트 | 지속 데이터 / 역할 |
 |---|---|---|
 | nginx | 443 (사내망 공개) | TLS 인증서, 외부 진입점 |
-| policy-chat-admin-frontend | 미정 | 관리자 Next.js(Node). 기술서의 정적 빌드 대신 Node 컨테이너가 필요하다 |
+| policy-chat-admin-frontend | 3000 | 관리자 Next.js(Node). 기술서의 정적 빌드 대신 Node 컨테이너가 필요하다 |
 | policy-chat-user-frontend | 미정 | 테스트용 채팅 정적 파일. 별도 사이트로 배포 |
 | policy-chat-backend | 8080 | 원본 파일 볼륨, 설정·메트릭. 업무/AI 단일 프로젝트라 기술서의 8081(ai-orchestrator)은 쓰지 않는다 |
 | postgres | 5432 | pgdata, 외부 백업 |
@@ -56,13 +56,16 @@ services:
 
 - backend 컨테이너에서 Ollama로는 `http://host.docker.internal:11434`로 접속한다. 컨테이너 안의 `localhost`는 개발 PC가 아니다.
 - 포트는 `127.0.0.1`에만 연다. ES도 Basic 라이선스로 실행한다.
-- 루트의 `docker-compose.yml`에 backend, PostgreSQL, Elasticsearch가 있다. 화면 두 개는 프로젝트를 만들 때 추가한다.
+- 루트의 `docker-compose.yml`에 backend, 관리자 화면, PostgreSQL, Elasticsearch가 있다. 채팅 화면은 프로젝트를 만들 때 추가한다.
+- 관리자 화면이 `/api`를 넘길 backend 주소(`BE_INTERNAL_URL`)는 이미지를 빌드할 때 정해진다. 바꾸면 다시 빌드한다.
+- 올린 PDF 원본은 `post-files` 볼륨(`/data/files`)에 둔다.
 - ES 인증은 로컬에서만 끈다.
 
 ```text
 .env.example을 .env로 복사하고 DB_PASSWORD를 채운다
 docker compose up -d --build --wait
 http://localhost:<BACKEND_PORT>/actuator/health 가 UP인지 확인한다
+http://localhost:<ADMIN_PORT> 에서 관리자 화면을 연다
 ```
 
 [infra/server/01-capacity](../server/01-capacity.md)의 사양·예산·목표를 로컬에 적용하지 않는다.

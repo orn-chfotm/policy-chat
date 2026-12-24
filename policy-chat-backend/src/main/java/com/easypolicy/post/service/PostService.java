@@ -1,0 +1,127 @@
+package com.easypolicy.post.service;
+
+import com.easypolicy.board.service.BoardService;
+import com.easypolicy.global.error.exception.ApplicationException;
+import com.easypolicy.post.code.PostExceptionCode;
+import com.easypolicy.post.domain.Post;
+import com.easypolicy.post.dto.PostApproveRequest;
+import com.easypolicy.post.dto.PostCopyResponse;
+import com.easypolicy.post.dto.PostCreateRequest;
+import com.easypolicy.post.dto.PostDetailResponse;
+import com.easypolicy.post.dto.PostListResponse;
+import com.easypolicy.post.dto.PostResponse;
+import com.easypolicy.post.dto.PostTitleRequest;
+import com.easypolicy.post.repository.PostRepository;
+import java.time.Instant;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class PostService {
+
+    private final PostRepository postRepository;
+    private final PostFileService postFileService;
+    private final ChunkService chunkService;
+    private final BoardService boardService;
+    private final ParsingStatusChecker parsingStatusChecker;
+
+    /**
+     * 파일과 청크가 없는 {@code DRAFT} 게시글을 만든다.
+     *
+     * @throws ApplicationException {@code BOARD_NOT_FOUND}: 게시판이 없을 때
+     */
+    @Transactional
+    public PostResponse create(Long boardId, PostCreateRequest request) {
+        boardService.get(boardId);
+        return PostResponse.from(postRepository.save(request.toEntity(boardId)));
+    }
+
+    /**
+     * 게시판의 모든 게시글을 최근에 만든 순서로 조회한다.
+     *
+     * @throws ApplicationException {@code BOARD_NOT_FOUND}: 게시판이 없을 때
+     */
+    public PostListResponse getAll(Long boardId) {
+        Long activePostId = boardService.get(boardId).activePostId();
+        return new PostListResponse(activePostId,
+                postRepository.findByBoardIdOrderByIdDesc(boardId).stream().map(PostResponse::from).toList());
+    }
+
+    /**
+     * 게시글과 올린 파일을 조회한다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때
+     */
+    public PostDetailResponse get(Long postId) {
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND));
+        return new PostDetailResponse(PostResponse.from(post), postFileService.getAll(postId));
+    }
+
+    /**
+     * 게시글 제목을 바꾼다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
+     *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때,
+     *         {@code POST_EDIT_CONFLICT}: 조회한 뒤에 글이 바뀌었을 때
+     */
+    @Transactional
+    public PostResponse rename(Long postId, PostTitleRequest request) {
+        Post post = lock(postId);
+        post.requireDraft();
+        post.requireUnchangedSince(request.updatedAt());
+        post.rename(request.title());
+        return PostResponse.from(postRepository.saveAndFlush(post));
+    }
+
+    /**
+     * 글 전체를 같은 게시판의 새 {@code DRAFT}로 복제한다. 청크 id를 새로 발급하고 부모·연관·출처를 새 id로 다시 연결한다.
+     * 원본은 바꾸지 않는다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 원본이 없을 때,
+     *         {@code POST_PARSING_IN_PROGRESS}: 원본의 텍스트 추출이 끝나지 않았을 때
+     */
+    @Transactional
+    public PostCopyResponse copy(Long postId) {
+        Post source = lock(postId);
+        requireParsingDone(postId);
+        Long newPostId = postRepository.save(source.copy()).getId();
+        Map<Long, Long> fileIds = postFileService.copyAll(postId, newPostId);
+        return new PostCopyResponse(newPostId, chunkService.copyAll(postId, newPostId, fileIds));
+    }
+
+    /**
+     * 검수를 마친 게시글의 내용을 동결한다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
+     *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때,
+     *         {@code POST_EDIT_CONFLICT}: 조회한 뒤에 글이 바뀌었을 때,
+     *         {@code POST_PARSING_IN_PROGRESS}: 텍스트 추출이 끝나지 않았을 때,
+     *         {@code POST_CONTENT_INCOMPLETE}: 본문이 있는 청크가 없거나 {@code GROUP}이 아닌 청크의 본문이 비었을 때
+     */
+    @Transactional
+    public PostResponse approve(Long postId, PostApproveRequest request) {
+        Post post = lock(postId);
+        post.requireDraft();
+        post.requireUnchangedSince(request.updatedAt());
+        requireParsingDone(postId);
+        chunkService.requireComplete(postId);
+        post.approve(Instant.now());
+        return PostResponse.from(postRepository.saveAndFlush(post));
+    }
+
+    private Post lock(Long postId) {
+        return postRepository.findWithLockById(postId)
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND));
+    }
+
+    private void requireParsingDone(Long postId) {
+        if (parsingStatusChecker.isInProgress(postId)) {
+            throw new ApplicationException(PostExceptionCode.POST_PARSING_IN_PROGRESS);
+        }
+    }
+}

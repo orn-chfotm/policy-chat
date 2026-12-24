@@ -1,6 +1,6 @@
 # 기술서와 달라진 결정
 
-> 근거: 사용자 결정(2026-12-22). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
+> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20부터 2026-12-24). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
 
 | ID | 결정 | 기술서 v6.0 | 영향 |
 |---|---|---|---|
@@ -16,3 +16,19 @@
 | D-10 | 게시판 생성·조회, 글·청크 조회, 파싱 상태 조회, 색인 재시도 API를 추가한다 | API 표에 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
 | D-11 | 로컬은 app·PostgreSQL·ES를 하나의 Compose 프로젝트에서 목적별 컨테이너로 실행하고, Ollama는 개발 PC의 것을 쓴다. 로컬 임베딩은 `bge-m3` | 운영 배포만 기재(§24) | [infra/docker/01-deployment](../infra/docker/01-deployment.md) |
 | D-12 | 코드 폴더는 `policy-chat-backend/`, `policy-chat-admin-frontend/`(관리자), `policy-chat-user-frontend/`(채팅)이다. BE/FE 구현 규칙은 cashnest 문서를 바탕으로 각 폴더의 `.claude/rules/`에 둔다 | 폴더 구성 없음 | [docs/README](../../README.md) |
+| D-13 | 챗봇은 게시판을 기준으로 검색하지 않는다. 게시판에서 ES로 올라간 청크를 기준으로 답한다. 게시판 상태(`boards.status`)는 검색에 영향을 주지 않는다 | 게시판별 활성 글로 검색 범위 계산(§15, §19) | [ai/rag/01-query](../ai/rag/01-query.md). ES에 두는 범위는 D-24 |
+| D-14 | 관리자 게시판, 업로드 파일의 텍스트 추출, 연관 청크 연결 등 관리자 기능을 먼저 만들고, 그다음 ES 연결과 색인을 만든다 | 1~3주차에 나눠 병행(§29) | 작업 순서 |
+| D-15 | 상태 값과 컬럼 길이: 게시판 `ACTIVE`/`INACTIVE`, 파싱 `PENDING`/`RUNNING`/`SUCCEEDED`/`FAILED`, 게시판 이름 100자, 게시글·청크 제목 200자, 청크 본문 `text` | 값 없음(§11) | [database/postgresql/01-data-model](../database/postgresql/01-data-model.md) |
+| D-16 | 초안 청크는 조 단위, 조가 없는 문서는 페이지 단위로 나눈다. 장·절은 `GROUP`이다 | 300~800 토큰은 시작 후보(§10) | [backend/02-post-and-chunking](../backend/02-post-and-chunking.md) |
+| D-17 | 업로드 제한은 파일당 20MB·300페이지, 게시글당 10개다 | 값 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
+| D-18 | 연관 청크(`chunk_relations`)는 드래그가 아니라 버튼으로 대상과 종류(공통/예외/참조)를 골라 연결한다 | 조작 방식 없음(§09) | [frontend/01-admin](../frontend/01-admin.md) |
+| D-19 | PDF 해석은 파일마다 메모리·시간 제한을 둔 별도 Java 프로세스에서 한다 | "parser 격리"만 기재(§28) | [quality/01-security](../quality/01-security.md) |
+| D-20 | 관리자 편집 화면은 사용자가 전달한 [이미지](../../../.claude/docs/design/want_editor_degin.png)를 따른다. 왼쪽 메뉴, 가운데 원본 PDF, 오른쪽 청크 카드다. 메뉴는 동작하는 문서 관리와 에디터 검수만 두고, 주 버튼은 ES 연결 전까지 승인이다. 계층과 연관 연결은 카드 안에서 한다 | 화면 구성 없음 | [frontend/01-admin](../frontend/01-admin.md) |
+| D-21 | 청크별 검수 상태와 완료율은 두지 않는다. 청크는 각각 고치고 승인은 게시글 전체에 한다 | 검수 상태 없음(§11). 같은 방향 | [frontend/01-admin](../frontend/01-admin.md) |
+| D-22 | 청크를 고친 뒤 포커스가 나가면 저장할지 묻고, 취소하면 고치기 전으로 되돌린다 | 없음 | [frontend/01-admin](../frontend/01-admin.md) |
+| D-23 | 게시글 제목 수정, 파일 삭제, 추출 재시도, 게시판 상태 변경 API를 추가한다 | API 표에 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
+| D-24 | ES에는 발행 중인 글의 청크만 둔다. 마지막 규정이 기준이므로 이전 규정은 ES에 두지 않는다 | 전환 후 이전 글의 ES 문서 삭제(§14). 같은 방향 | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |
+| D-25 | 승인 요청에도 `updatedAt`을 받아, 화면을 연 뒤 바뀐 글이면 409로 거부한다 | 동시 편집 검사는 청크 저장에만 있음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
+| D-26 | 임베딩 모델의 입력 한도를 넘는 청크는 자르거나 나누지 않고 발행을 실패시킨다. 어느 청크인지 알린다 | 처리 방식 없음 | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |
+| D-27 | 색인 Job의 실행 값은 제안값으로 시작하고 실측한 뒤 설정으로 조정한다 | 값 없음(§15) | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) 6절 |
+| D-28 | 승인과 발행은 버튼을 나눈다. 승인하면 같은 자리의 버튼이 발행으로 바뀌고 진행률과 오류도 그 자리에 보인다. 시안은 따로 만들지 않는다 | 화면 구성 없음 | [frontend/01-admin](../frontend/01-admin.md) |

@@ -42,6 +42,11 @@ dependencies {
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:$springdocVersion")
     // starter를 쓰지 않는다. 임베딩과 답변 생성의 endpoint가 달라 Bean을 직접 등록한다
     implementation("org.springframework.ai:spring-ai-ollama")
+    // Tabula 1.0.5가 PDFBox 2.x에 의존해 2.x의 마지막 버전으로 맞춘다. slf4j-simple은 Spring Boot의 로그 설정과 충돌한다
+    implementation("org.apache.pdfbox:pdfbox:2.0.37")
+    implementation("technology.tabula:tabula:1.0.5") {
+        exclude(group = "org.slf4j", module = "slf4j-simple")
+    }
     runtimeOnly("org.postgresql:postgresql")
 
     compileOnly("org.projectlombok:lombok")
@@ -50,6 +55,7 @@ dependencies {
     annotationProcessor("jakarta.persistence:jakarta.persistence-api")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

@@ -22,6 +22,18 @@ services:
       elasticsearch:
         condition: service_healthy
 
+  policy-chat-admin-frontend:
+    build:
+      context: ./policy-chat-admin-frontend
+      args:
+        BE_INTERNAL_URL: http://policy-chat-backend:8080
+    environment:
+      BE_INTERNAL_URL: http://policy-chat-backend:8080
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-3000}:3000"
+    depends_on:
+      - policy-chat-backend
+
   postgres:
     image: postgres:16-alpine
     environment:

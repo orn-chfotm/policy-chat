@@ -9,6 +9,10 @@ spring:
     multipart:
       max-file-size: 20MB
       max-request-size: 201MB # 20MB 파일 10개와 요청 형식의 여유분
+  task:
+    scheduling:
+      pool:
+        size: 3 # 파싱, 색인, heartbeat가 서로를 막지 않게 한다
   elasticsearch:
     socket-timeout: 30s
 
@@ -22,6 +26,17 @@ easy-policy:
       model: bge-m3
       digest: 7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab
       timeout: 5m
+  indexing:
+    enabled: true
+    poll-delay: 1s
+    lease: 2m
+    heartbeat: 30s
+    external-retries: 3 # 일시 오류를 최초 호출 뒤 다시 부르는 횟수
+    retry-delay: 1s # 재시도할 때마다 두 배
+    max-attempts: 4 # 최초를 합친 실행 횟수
+    embedding-batch-size: 4
+    cleanup-delay: 5m
+    cleanup-retry-delay: 5m
   storage:
     path: ${FILE_STORAGE_PATH:./data/files}
     max-files-per-post: 10

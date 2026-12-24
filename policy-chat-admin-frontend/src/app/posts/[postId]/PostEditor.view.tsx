@@ -7,7 +7,7 @@ import { ChunkEditorView } from '@/features/chunk/components/ChunkEditor.view';
 import { EDIT_SCOPE, leaveOnBlur, PDF_SCOPE, useChunkEditor } from '@/features/chunk/hooks/useChunkEditor';
 import type { ChunkTree } from '@/features/chunk/types/chunk.types';
 import { useParseJobs } from '@/features/job/hooks/useParseJobs';
-import type { ParseJob } from '@/features/job/types/job.types';
+import type { IndexingJob, ParseJob } from '@/features/job/types/job.types';
 import { ApproveButtonView } from '@/features/post/components/ApproveButton.view';
 import { PostCopyButtonView } from '@/features/post/components/PostCopyButton.view';
 import { PostStatusTagView } from '@/features/post/components/PostStatusTag.view';
@@ -24,6 +24,7 @@ interface Props {
   files: PostFile[];
   serverTree: ChunkTree;
   initialJobs: ParseJob[];
+  initialIndexingJob: IndexingJob | null;
 }
 
 /** 게시글 하나를 검수하는 화면. 왼쪽에 원본, 오른쪽에 청크 카드를 둔다. */

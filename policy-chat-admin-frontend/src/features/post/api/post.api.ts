@@ -30,3 +30,7 @@ export async function uploadFiles(postId: number, files: File[]) {
 export async function removeFile(postId: number, fileId: number) {
   await client.delete(`/posts/${postId}/files/${fileId}`);
 }
+
+export async function publishPost<T>(postId: number, idempotencyKey: string): Promise<T> {
+  throw new Error(`미구현 ${postId} ${idempotencyKey}`);
+}

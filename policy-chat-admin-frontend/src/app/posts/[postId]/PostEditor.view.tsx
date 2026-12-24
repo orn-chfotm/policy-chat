@@ -6,12 +6,15 @@ import { useState } from 'react';
 import { ChunkEditorView } from '@/features/chunk/components/ChunkEditor.view';
 import { EDIT_SCOPE, leaveOnBlur, PDF_SCOPE, useChunkEditor } from '@/features/chunk/hooks/useChunkEditor';
 import type { ChunkTree } from '@/features/chunk/types/chunk.types';
+import { IndexingJobStatusView } from '@/features/job/components/IndexingJobStatus.view';
+import { useIndexingJob } from '@/features/job/hooks/useIndexingJob';
 import { useParseJobs } from '@/features/job/hooks/useParseJobs';
-import type { ParseJob } from '@/features/job/types/job.types';
+import { type IndexingJob, isIndexing, type ParseJob } from '@/features/job/types/job.types';
 import { ApproveButtonView } from '@/features/post/components/ApproveButton.view';
 import { PostCopyButtonView } from '@/features/post/components/PostCopyButton.view';
 import { PostStatusTagView } from '@/features/post/components/PostStatusTag.view';
 import { PostTitleView } from '@/features/post/components/PostTitle.view';
+import { PublishButtonView } from '@/features/post/components/PublishButton.view';
 import type { Post, PostFile } from '@/features/post/types/post.types';
 import { TagView } from '@/shared/ui/Tag.view';
 import { FileListView } from './FileList.view';
@@ -24,13 +27,18 @@ interface Props {
   files: PostFile[];
   serverTree: ChunkTree;
   initialJobs: ParseJob[];
+  initialIndexingJob: IndexingJob | null;
 }
 
 /** 게시글 하나를 검수하는 화면. 왼쪽에 원본, 오른쪽에 청크 카드를 둔다. */
-export function PostEditorView({ boardName, post, files, serverTree, initialJobs }: Props) {
+export function PostEditorView({ boardName, post, files, serverTree, initialJobs, initialIndexingJob }: Props) {
   const isReadOnly = post.status !== 'DRAFT';
   const editor = useChunkEditor(post.id, serverTree, isReadOnly);
   const parseJobs = useParseJobs(post.id, initialJobs);
+  const indexing = useIndexingJob(post.id, initialIndexingJob);
+  // 성공한 Job은 보이지 않고 글 상태를 따른다. 실패하면 발행 대신 재시도를 둔다
+  const shownJob = indexing.job && indexing.job.state !== 'SUCCESS' ? indexing.job : null;
+  const canPublish = (post.status === 'APPROVED' || post.status === 'ARCHIVED') && !shownJob;
   const [chosenFileId, setChosenFileId] = useState<number | null>(null);
 
   const { view, selectedKey, isDirty, isSaving, actions } = editor;
@@ -89,7 +97,19 @@ export function PostEditorView({ boardName, post, files, serverTree, initialJobs
         </section>
         <ChunkEditorView
           editor={editor}
-          primaryAction={!isReadOnly && (
+          primaryAction={isReadOnly ? (
+            <>
+              {shownJob && (
+                <IndexingJobStatusView
+                  job={shownJob}
+                  isInProgress={isIndexing(shownJob)}
+                  isRetrying={indexing.isRetrying}
+                  onRetry={indexing.onRetry}
+                />
+              )}
+              {canPublish && <PublishButtonView postId={post.id} onStarted={indexing.onStarted} />}
+            </>
+          ) : (
             <ApproveButtonView
               postId={post.id}
               updatedAt={editor.tree.updatedAt}

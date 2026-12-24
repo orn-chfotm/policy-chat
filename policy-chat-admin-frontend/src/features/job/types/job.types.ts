@@ -9,3 +9,17 @@ export interface ParseJob {
 }
 
 export const isInProgress = ({ state }: ParseJob) => state === 'PENDING' || state === 'RUNNING';
+
+export type IndexingJobState = 'QUEUED' | 'RUNNING' | 'VERIFYING' | 'SUCCESS' | 'FAILED';
+
+export interface IndexingJob {
+  jobId: number;
+  postId: number;
+  state: IndexingJobState;
+  attempt: number;
+  total: number;
+  processed: number;
+  error: string | null;
+}
+
+export const isIndexing = ({ state }: IndexingJob) => state !== 'SUCCESS' && state !== 'FAILED';

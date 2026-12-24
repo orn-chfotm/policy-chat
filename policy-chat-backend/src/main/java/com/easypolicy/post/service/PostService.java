@@ -63,6 +63,30 @@ public class PostService {
     }
 
     /**
+     * 게시글이 속한 게시판 id를 조회한다. 게시글 Entity를 영속성 컨텍스트에 올리지 않아, 게시판 행을 잠그기 전에 써도
+     * 잠금 뒤의 조회가 최신 값을 읽는다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때
+     */
+    public Long getBoardId(Long postId) {
+        return postRepository.findBoardIdById(postId)
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND))
+                .boardId();
+    }
+
+    /**
+     * 발행할 수 있는 글인지 검사한다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
+     *         {@code POST_NOT_PUBLISHABLE}: 승인했거나 보관한 글이 아닐 때
+     */
+    public void requirePublishable(Long postId) {
+        postRepository.findById(postId)
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND))
+                .requirePublishable();
+    }
+
+    /**
      * 게시글 제목을 바꾼다.
      *
      * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,

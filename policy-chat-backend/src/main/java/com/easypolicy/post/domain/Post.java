@@ -83,6 +83,13 @@ public class Post extends BaseTimeEntity {
         this.approvedAt = now;
     }
 
+    /** 승인한 글과 보관한 과거 글만 발행할 수 있다. */
+    public void requirePublishable() {
+        if (status != PostStatus.APPROVED && status != PostStatus.ARCHIVED) {
+            throw new ApplicationException(PostExceptionCode.POST_NOT_PUBLISHABLE);
+        }
+    }
+
     public void requireDraft() {
         if (status != PostStatus.DRAFT) {
             throw new ApplicationException(PostExceptionCode.POST_NOT_DRAFT);

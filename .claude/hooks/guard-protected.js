@@ -9,13 +9,13 @@ const path = require("path");
 const { isProtected, isApprovedTarget, proposalDir } = require("./lib/proposals");
 const { WORKTREES, projectRoot, loadConfig } = require("./lib/project");
 
-// Bash 명령 문자열 안에서 보호 경로를 찾는 패턴 (상대/절대 경로 모두)
+// Bash 명령 문자열 안에서 보호 경로를 찾는 패턴 (상대/절대 경로 모두). 폴더는 그 안의 파일과 폴더 자체를 모두 잡는다
 const PROTECTED_IN_CMD = [
-  /(^|[\s"'=:(\/])(?:\.\/)?docs\/(?:project|reference|ai-feedback)\//,
+  /(^|[\s"'=:(\/])(?:\.\/)?docs\/(?:project|reference|ai-feedback)(?![\w.-])/,
   /(^|[\s"'=:(\/])(?:\.\/)?docs\/README\.md/,
   /(^|[\s"'=:(\/])CLAUDE\.md/,
   /(^|[\s"'=:(\/])(?:\.\/)?harness\.config\.json/,
-  /\.claude\//,
+  /\.claude(?![\w.-])/,
 ];
 // Windows는 대소문자를 구분하지 않으므로 경로 패턴은 모두 대소문자 무시
 const PROTECTED_IN_CMD_CI = PROTECTED_IN_CMD.map((r) => new RegExp(r.source, "i"));
@@ -124,7 +124,7 @@ process.stdin.on("end", () => {
     }
     const hit = orDeny(() => targets.map(rel).find((t) => isProtected(projectDir, t)));
     if (hit) deny(agent === "cto" ? `'${hit}': CTO도 Bash로 보호 경로를 수정할 수 없다. 승인된 제안의 파일은 Edit/Write로 수정한다.` : protectedMsg(hit));
-    const inProtectedDir = () => orDeny(() => loadConfig(projectDir).protectedDirs).some((d) => cmd.toLowerCase().includes(`${d.toLowerCase()}/`));
+    const inProtectedDir = () => orDeny(() => loadConfig(projectDir).protectedDirs).some((d) => new RegExp(`(^|[\\s"'=:(/])${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`, "i").test(cmd));
     if (FILE_WRITE.test(cmd) && (PROTECTED_IN_CMD_CI.some((r) => r.test(cmd)) || inProtectedDir())) {
       deny("보호 경로(docs/project, docs/reference, docs/ai-feedback, docs/README.md, harness.config.json과 거기 적은 protectedDirs, 모든 CLAUDE.md와 .claude)를 변경하는 명령으로 보여 차단했다. CTO도 Bash로는 변경할 수 없다. 읽기 목적이면 쓰기 명령 없이 다시 실행하라.");
     }

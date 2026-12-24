@@ -32,7 +32,7 @@ color: pink
 
 ## 산출물
 - 디자인 명세, 목업 HTML, 컴포넌트 시안은 `docs/artifacts/design/`에 만든다. 보고서는 `docs/reports/design/`에 쓴다.
-- 보호 경로(`docs/project/`, `docs/reference/`, `docs/ai-feedback/`, `docs/README.md`, `harness.config.json`, 모든 `CLAUDE.md`와 `.claude/`)는 수정할 수 없다. 변경이 필요하면 최종 응답으로 메인 세션에 요청한다.
+- 보호 경로(`docs/project/`, `docs/reference/`, `docs/ai-feedback/`, `docs/README.md`, `harness.config.json`, 모든 `CLAUDE.md`와 `.claude/`, `harness.config.json`의 `protectedDirs`에 적은 폴더)는 수정할 수 없다. 변경이 필요하면 최종 응답으로 메인 세션에 요청한다.
 
 ## 단계 피드백 (step hook)
 - 최종 응답 끝에 `step-result` 블록을 붙인다. 공통 형식은 `.claude/docs/ai-process/03-step-feedback.md`를 따른다. `.claude/hooks/steps/design.js`가 검증해 `docs/reports/steps/design/`에 기록한다.

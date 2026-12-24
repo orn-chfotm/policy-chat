@@ -27,7 +27,7 @@
 ## 2. 새 프로젝트에 적용
 
 1. 루트 `.claude/`를 복사한다. `settings.local.json`은 개인 설정이라 뺀다. `.claude/` 안은 고치지 않는다. 대상에 이미 `.claude/settings.json`이 있으면 덮어쓰지 말고 `hooks`를 합친다.
-2. 루트에 `harness.config.json`을 만든다. 없거나 잘못되면 hook이 커밋·병합을 차단하고, PL·PA 단계를 성공으로 기록하지 않는다.
+2. 루트에 `harness.config.json`을 만든다. 없거나 잘못되면 hook이 커밋·병합을 차단하고, PL·PA 단계를 성공으로 기록하지 않으며, 서브에이전트의 파일 쓰기도 막는다.
    ```json
    {
      "branches": { "integration": "develop", "release": "main" },

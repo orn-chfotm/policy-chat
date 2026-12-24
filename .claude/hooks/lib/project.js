@@ -33,12 +33,14 @@ function loadConfig(root) {
     throw new Error(`루트의 ${CONFIG}을 읽을 수 없다(${e.message}). ${guide}`);
   }
   const isName = (v) => typeof v === "string" && /^[^\s\\]+$/.test(v) && !v.endsWith("/");
+  // ./a, a//b, ../a, 절대 경로는 경로 비교에서 어긋나므로 받지 않는다
+  const isDir = (v) => isName(v) && path.posix.normalize(v) === v && !/^(?:\.\.?(?:\/|$)|\/|[a-zA-Z]:)/.test(v);
   const { branches, testRequiredDirs, protectedDirs = [] } = config || {};
   if (!isName(branches?.integration) || !isName(branches?.release)) throw new Error(`${CONFIG}의 branches.integration, branches.release가 필요하다. ${guide}`);
-  if (!Array.isArray(testRequiredDirs) || !testRequiredDirs.length || !testRequiredDirs.every(isName)) {
+  if (!Array.isArray(testRequiredDirs) || !testRequiredDirs.length || !testRequiredDirs.every(isDir)) {
     throw new Error(`${CONFIG}의 testRequiredDirs(테스트가 필수인 폴더, 끝에 / 없이)가 필요하다. ${guide}`);
   }
-  if (!Array.isArray(protectedDirs) || !protectedDirs.every(isName)) throw new Error(`${CONFIG}의 protectedDirs는 폴더 목록이다(끝에 / 없이). ${guide}`);
+  if (!Array.isArray(protectedDirs) || !protectedDirs.every(isDir)) throw new Error(`${CONFIG}의 protectedDirs는 프로젝트 루트 기준 폴더 목록이다(./ 없이, 끝에 / 없이). ${guide}`);
   const missing = [...testRequiredDirs, ...protectedDirs].filter((d) => !fs.existsSync(path.join(root, d)));
   if (missing.length) throw new Error(`${CONFIG}에 적은 폴더가 없다: ${missing.join(", ")}. ${guide}`);
   return { branches, testRequiredDirs, protectedDirs };

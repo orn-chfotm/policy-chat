@@ -31,6 +31,8 @@ export async function removeFile(postId: number, fileId: number) {
   await client.delete(`/posts/${postId}/files/${fileId}`);
 }
 
-export async function publishPost<T>(postId: number, idempotencyKey: string): Promise<T> {
-  throw new Error(`미구현 ${postId} ${idempotencyKey}`);
+/** 색인 Job을 만든다. 같은 시도를 다시 보낼 때는 같은 idempotencyKey를 쓴다. Job 타입은 job 도메인의 것이라 부르는 쪽이 정한다. */
+export async function publishPost<T>(postId: number, idempotencyKey: string) {
+  const headers = { 'Idempotency-Key': idempotencyKey };
+  return (await client.post<SuccessResponse<T>>(`/posts/${postId}/publish`, undefined, { headers })).data.data;
 }

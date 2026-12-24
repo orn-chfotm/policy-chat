@@ -1,0 +1,5 @@
+# 테스트 전용. main의 application.yml에 더해 읽힌다. 프로파일 없이 뜨는 컨텍스트에 임베딩 주소를 준다.
+easy-policy:
+  ai:
+    embedding:
+      base-url: http://localhost:11434

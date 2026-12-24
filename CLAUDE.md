@@ -18,6 +18,7 @@
 
 ## 작업 기준
 
+- 구현 작업은 [작업 절차](docs/ai-process/02-workflow.md)에 따라 역할 에이전트를 호출해 진행한다.
 - 작업 전 [docs/README.md](docs/README.md)의 읽기 기준에서 범위에 맞는 문서를 읽는다.
 - 기술서와 [결정](docs/project/overview/03-decisions.md)이 다르면 결정을 따른다. 근거가 없는 내용은 추측하지 않고 [미결 사항](docs/project/overview/02-open-questions.md)에 올려 사용자에게 확인한다.
 - 문서를 추가·이동하면 `docs/README.md`나 해당 폴더 `CLAUDE.md`의 목록도 고친다.

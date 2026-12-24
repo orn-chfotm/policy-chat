@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -84,6 +85,29 @@ public class PostService {
         postRepository.findById(postId)
                 .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND))
                 .requirePublishable();
+    }
+
+    /**
+     * 게시글을 발행 상태로 바꾸고 이전 발행 글을 과거 글로 바꾼다. 게시판 행을 잠근 발행 전환 트랜잭션에서만 쓴다.
+     * 게시판별 발행 글 1개 제약이 바로 검사되므로 이전 글을 먼저 DB에 반영한다.
+     *
+     * @param previousPostId 지금 발행 중인 글. 없으면 null
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없거나 그 게시판의 글이 아닐 때,
+     *         {@code POST_NOT_PUBLISHABLE}: 승인했거나 보관한 글이 아닐 때
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void publish(Long boardId, Long postId, Long previousPostId) {
+        Post post = postRepository.findById(postId)
+                .filter(found -> found.getBoardId().equals(boardId))
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND));
+        post.requirePublishable();
+        if (previousPostId != null) {
+            postRepository.findById(previousPostId)
+                    .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND))
+                    .archive();
+            postRepository.flush();
+        }
+        post.publish(Instant.now());
     }
 
     /**

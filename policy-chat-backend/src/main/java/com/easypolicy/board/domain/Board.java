@@ -44,6 +44,11 @@ public class Board extends BaseTimeEntity {
         this.status = status;
     }
 
+    /** 발행 글을 바꾼다. 색인을 검증한 글에만 부른다. */
+    public void activate(Long postId) {
+        this.activePostId = postId;
+    }
+
     public Long getId() {
         return id;
     }

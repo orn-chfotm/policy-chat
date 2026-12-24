@@ -90,6 +90,21 @@ public class Post extends BaseTimeEntity {
         }
     }
 
+    /** 승인한 글이나 과거 글을 발행한다. {@code publishedAt}은 이번 발행 시각이 된다. */
+    public void publish(Instant now) {
+        requirePublishable();
+        this.status = PostStatus.PUBLISHED;
+        this.publishedAt = now;
+    }
+
+    /** 다른 글이 발행돼 과거 글이 된다. 발행 중인 글만 바꿀 수 있다. */
+    public void archive() {
+        if (status != PostStatus.PUBLISHED) {
+            throw new IllegalStateException("발행 중인 글이 아니다: postId=" + id);
+        }
+        this.status = PostStatus.ARCHIVED;
+    }
+
     public void requireDraft() {
         if (status != PostStatus.DRAFT) {
             throw new ApplicationException(PostExceptionCode.POST_NOT_DRAFT);

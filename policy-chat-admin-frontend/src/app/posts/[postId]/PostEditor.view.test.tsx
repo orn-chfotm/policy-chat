@@ -97,16 +97,68 @@ it('충돌 안내가 떠 있으면 승인할 수 없다', async () => {
   expect(approveButton().disabled).toBe(true);
 });
 
-it('승인이 충돌하면 알리고 작성 중인 상태로 남는다', async () => {
+it('승인이 충돌하면 충돌 안내를 보이고 승인할 수 없다', async () => {
   const user = userEvent.setup();
   approve.mockRejectedValueOnce(conflict('그 사이 글이 바뀌었습니다.'));
   render(<Page />);
   await user.click(approveButton());
   await confirmApprove(user);
-  expect((await screen.findByRole('alert')).textContent).toContain('그 사이 글이 바뀌었습니다.');
+  expect((await screen.findByRole('alert')).textContent).toContain('다른 곳에서 먼저 수정');
+  expect(screen.getByRole('button', { name: '최신 내용 불러오기' })).toBeTruthy();
+  expect(approveButton().disabled).toBe(true);
   expect(screen.queryByText('게시글을 승인했습니다.')).toBeNull();
   expect(refresh).not.toHaveBeenCalled();
-  expect(approveButton().disabled).toBe(false);
+});
+
+it('승인 충돌 뒤 최신 내용을 불러오면 새 수정 시각으로 다시 승인한다', async () => {
+  const user = userEvent.setup();
+  approve.mockRejectedValueOnce(conflict('그 사이 글이 바뀌었습니다.'));
+  const { rerender } = render(<Page />);
+  await user.click(approveButton());
+  await confirmApprove(user);
+  await user.click(await screen.findByRole('button', { name: '최신 내용 불러오기' }));
+  expect(refresh).toHaveBeenCalledTimes(1);
+
+  // router.refresh()가 가져온 서버의 내용
+  rerender(<Page tree={{ ...serverTree, updatedAt: LATER_AT, chunks: [node(1, '목적', '바뀐 본문'), node(2, '범위', '둘째 본문')] }} />);
+  expect(screen.queryByText(/다른 곳에서 먼저 수정/)).toBeNull();
+  expect(content(1).value).toBe('바뀐 본문');
+  await waitFor(() => expect(approveButton().disabled).toBe(false));
+  await user.click(approveButton());
+  await confirmApprove(user);
+  expect(approve).toHaveBeenLastCalledWith(7, LATER_AT);
+});
+
+it('승인 응답을 기다리는 동안 입력한 청크 내용은 충돌 뒤에도 남는다', async () => {
+  const user = userEvent.setup();
+  let reject: (error: AxiosError) => void = () => {};
+  approve.mockReturnValueOnce(new Promise<never>((_, fail) => { reject = fail; }));
+  render(<Page />);
+  await user.click(approveButton());
+  await confirmApprove(user);
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await user.type(content(1), '!');
+
+  reject(conflict('그 사이 글이 바뀌었습니다.'));
+  expect(await screen.findByText(/다른 곳에서 먼저 수정/)).toBeTruthy();
+  expect(content(1).value).toBe('첫 본문!');
+});
+
+it.each([
+  ['POST_NOT_DRAFT', '작성 중인 게시글만 승인할 수 있습니다.'],
+  ['POST_PARSING_IN_PROGRESS', '파일을 추출하는 중입니다.'],
+  ['POST_CONTENT_INCOMPLETE', '제목이나 본문이 빈 청크가 있습니다.'],
+])('승인이 %s이면 서버 문구를 알리고 충돌 안내는 보이지 않는다', async (code, message) => {
+  const user = userEvent.setup();
+  approve.mockRejectedValueOnce(new AxiosError('', '', undefined, undefined, {
+    data: { code, message, details: [] }, status: 409,
+  } as AxiosResponse));
+  render(<Page />);
+  await user.click(approveButton());
+  await confirmApprove(user);
+  expect((await screen.findByRole('alert')).textContent).toContain(message);
+  expect(screen.queryByText(/다른 곳에서 먼저 수정/)).toBeNull();
+  await waitFor(() => expect(approveButton().disabled).toBe(false));
 });
 
 it('제목 저장을 기다리는 동안 입력한 청크 내용을 지우지 않고 다음 저장에 새 수정 시각을 쓴다', async () => {

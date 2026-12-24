@@ -55,6 +55,13 @@ public class ChunkService {
                 .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND)));
     }
 
+    /** 본문이 비어 있지 않은 청크 수를 센다. 유형은 따지지 않는다. 색인할 청크의 수다. */
+    public int countWithContent(Long postId) {
+        return (int) postChunkRepository.findByPostIdOrderBySortOrderAscIdAsc(postId).stream()
+                .filter(chunk -> !chunk.getContent().isBlank())
+                .count();
+    }
+
     /**
      * 청크 트리와 연관 연결을 요청 내용으로 바꾼다. 요청에 없는 기존 청크와 연결은 삭제한다.
      *

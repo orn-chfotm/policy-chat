@@ -16,8 +16,9 @@ export async function copyPost(postId: number) {
   return (await client.post<SuccessResponse<{ postId: number }>>(`/posts/${postId}/copy`)).data.data.postId;
 }
 
-export async function approvePost(postId: number) {
-  return (await client.post<SuccessResponse<Post>>(`/posts/${postId}/approve`)).data.data;
+/** updatedAt은 관리자가 검수한 내용의 수정 시각이다. 그 뒤에 글이 바뀌었으면 409다. */
+export async function approvePost(postId: number, updatedAt: string) {
+  return (await client.post<SuccessResponse<Post>>(`/posts/${postId}/approve`, { updatedAt })).data.data;
 }
 
 export async function uploadFiles(postId: number, files: File[]) {

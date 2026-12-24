@@ -61,7 +61,7 @@ export function PostEditorView({ boardName, post, files, serverTree, initialJobs
           <span className="mx-1.5">›</span>에디터 검수
         </nav>
         <div className="mt-1 flex items-center gap-2.5">
-          <PostTitleView post={post} updatedAt={editor.tree.updatedAt} onRenamed={(updatedAt) => { actions.setUpdatedAt(updatedAt); actions.reload(); }} />
+          <PostTitleView post={post} updatedAt={editor.tree.updatedAt} onRenamed={actions.applyRename} />
           <PostStatusTagView status={post.status} />
           <TagView tone="gray">총 {view.chunks.length}개 청크</TagView>
           {isReadOnly && <div className="ml-auto"><PostCopyButtonView postId={post.id} title={post.title} /></div>}
@@ -89,7 +89,13 @@ export function PostEditorView({ boardName, post, files, serverTree, initialJobs
         </section>
         <ChunkEditorView
           editor={editor}
-          primaryAction={!isReadOnly && <ApproveButtonView postId={post.id} disabled={isDirty || isSaving || parseJobs.isParsing} />}
+          primaryAction={!isReadOnly && (
+            <ApproveButtonView
+              postId={post.id}
+              updatedAt={editor.tree.updatedAt}
+              disabled={isDirty || isSaving || editor.hasConflict || parseJobs.isParsing}
+            />
+          )}
         />
       </div>
     </div>

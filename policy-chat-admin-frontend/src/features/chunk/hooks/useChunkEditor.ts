@@ -278,8 +278,11 @@ export function useChunkEditor(postId: number, serverTree: ChunkTree, isReadOnly
         void commit({ ...tree, chunks }, true, () => update({ tree }));
       },
 
-      /** 제목 수정처럼 청크 밖에서 글이 바뀌었을 때 다음 저장에 쓸 시각을 바꾼다. */
-      setUpdatedAt: (updatedAt: string) => update({ tree: { ...latest.current.tree, updatedAt } }),
+      /** 제목을 저장한 뒤 부른다. 다음 저장에 쓸 시각을 바꾸고 화면을 새로 그린다. 고치던 내용은 그대로 둔다. */
+      applyRename: (updatedAt: string) => {
+        update({ tree: { ...latest.current.tree, updatedAt } });
+        router.refresh();
+      },
 
       /** 고치던 내용을 버리고 서버의 내용을 다시 받는다. */
       reload: () => {

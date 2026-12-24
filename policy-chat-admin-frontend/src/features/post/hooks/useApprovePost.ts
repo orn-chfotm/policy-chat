@@ -8,9 +8,9 @@ import { approvePost } from '../api/post.api';
 export function useApprovePost(postId: number) {
   const router = useRouter();
   const { run, isPending } = useRequest();
-  const onApprove = () =>
+  const onApprove = (updatedAt: string) =>
     run(async () => {
-      await approvePost(postId);
+      await approvePost(postId, updatedAt);
       notify('게시글을 승인했습니다.');
       router.refresh();
     });

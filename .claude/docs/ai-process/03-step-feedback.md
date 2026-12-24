@@ -22,7 +22,7 @@
 | 🕓 승인 대기 | CTO의 제안 중 현재 작업이 의존하는 것이 있음. [사용자 결정](04-cto-approval.md) 필요 |
 | ❓ 판정 불가 | 보완을 요구한 뒤에도 결과 블록을 읽을 수 없음 |
 | ⚠ 보완 요구 | hook이 결과 보고의 보완을 요구함. 같은 agent id의 판정이 뒤에 없으면 보고가 실패한 것이다. SubagentHandback으로 끝난 실행은 보완 요구를 받아도 이어지지 않으므로 호출자가 2절의 보고 복구를 적용한다 |
-| ❓ hook 오류 | hook 실행 중 오류가 나서 판정하지 못함. 결과물은 보존하고 CTO에 hook 점검을 요청한다 |
+| ❓ hook 오류 | hook 실행 중 오류가 나서 판정하지 못함(`harness.config.json`이 없거나 잘못된 경우 포함). 결과물은 보존하고 CTO에 hook 점검을 요청한다 |
 
 ## 2. 결과 블록
 
@@ -67,7 +67,7 @@
 | PA | acceptance, build, test, scope, commit |
 | Reviewer | correctness, security, convention |
 
-- `test` 예외(PL·PA): git 변경 파일에 `policy-chat-backend/`와 `policy-chat-admin-frontend/`가 모두 없으면 `na`를 허용한다. `policy-chat-user-frontend/`는 테스트 도구를 정하지 않아 빌드로 확인한다. 변경 파일 목록을 구할 수 없으면 허용하지 않는다.
+- `test` 예외(PL·PA): git 변경 파일에 `harness.config.json`의 `testRequiredDirs` 폴더가 모두 없으면 `na`를 허용한다. 변경 파일 목록을 구할 수 없으면 허용하지 않는다.
 
 ### 검증의 구분
 

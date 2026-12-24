@@ -2,9 +2,11 @@
 // PreToolUse hook (Bash|PowerShell): Reviewer를 통과하지 않은 내용이 develop·main에 들어가는 것을 막는다.
 // 메인 세션과 모든 서브에이전트에 적용한다. develop-<topic>과 PA 브랜치의 커밋은 리뷰할 최종본을 만드는 데 필요하므로 막지 않는다.
 // 명령 문자열 검사라 스크립트 파일·별칭·변수·`bash -c`·`eval`로 감싼 git 명령, `gh pr merge`, GitHub 화면의 병합은 확인하지 못한다.
+// 아래의 develop·main은 harness.config.json의 branches에 적은 이름이다.
 // hook이 시간 초과로 끝나거나 실행되지 않으면 명령은 막히지 않는다.
 const path = require("path");
-const { PROTECTED_BRANCHES, git, isAncestor, isReviewed } = require("./lib/reviews");
+const { protectedBranches, git, isAncestor, isReviewed } = require("./lib/reviews");
+const { projectRoot } = require("./lib/project");
 
 const GLOBAL_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
 const MERGE_VALUE_OPTIONS = ["-m", "-F", "-s", "-X", "--file", "--strategy", "--strategy-option", "--into-name", "--cleanup"];
@@ -16,13 +18,11 @@ const REDIRECT = /("(?:\\.|[^"\\])*"|'[^']*')|(?:(?<![^\s;|&(){}])\d|&)?(?:>>?|<
 // 이 브랜치에서 새 내용을 직접 만드는 명령
 const WRITES = ["commit", "cherry-pick", "rebase", "revert", "am"];
 
-const isProtected = (name) => PROTECTED_BRANCHES.includes(String(name || "").replace(/^refs\/heads\//, ""));
-
 function deny(why) {
   process.stderr.write(
     `리뷰를 통과하지 않은 내용이 develop·main에 들어갈 수 있어 차단했다: ${why}\n` +
       "작업 브랜치(develop-<topic>)에서 통합을 마치고 Reviewer의 성공 판정을 받은 뒤, 사용자 확인을 받아 `git merge --no-ff develop-<topic>`으로 병합한다. " +
-      "리뷰 뒤에 코드가 바뀌었거나 병합 충돌이 나면 작업 브랜치에서 고치고 다시 리뷰받는다. 절차: docs/ai-process/02-workflow.md 1절 8~9항",
+      "리뷰 뒤에 코드가 바뀌었거나 병합 충돌이 나면 작업 브랜치에서 고치고 다시 리뷰받는다. 절차: .claude/docs/ai-process/02-workflow.md 1절 8~9항",
   );
   process.exit(2);
 }
@@ -57,6 +57,7 @@ function check(cmd, cwd, root) {
     return out && path.resolve(dir, out).toLowerCase();
   };
   const project = commonDir(root);
+  const isProtected = (name) => protectedBranches(root).includes(String(name || "").replace(/^refs\/heads\//, ""));
   const inProject = (dir) => /[$~]/.test(dir) || !path.relative(root, dir).match(/^\.\.|^[a-zA-Z]:/);
   let dir = cwd;
   // 같은 명령 안의 checkout·switch 결과를 폴더별로 기억한다
@@ -116,7 +117,9 @@ function check(cmd, cwd, root) {
     if (!isProtected(branch)) continue;
 
     if (WRITES.includes(sub)) {
-      if (!args.includes("--abort")) deny(`${branch}에서 git ${sub}`);
+      // 저장소에 커밋이 하나도 없으면 첫 커밋은 허용한다. 명령이 실패하면(null) 허용하지 않는다
+      const isFirst = sub === "commit" && git(target, ["rev-list", "-n", "1", "--all"]) === "";
+      if (!args.includes("--abort") && !isFirst) deny(`${branch}에서 git ${sub}`);
     } else if (sub === "merge") {
       if (args.includes("--abort") || args.includes("--quit")) continue;
       const refs = positionals(args, MERGE_VALUE_OPTIONS);
@@ -146,7 +149,7 @@ process.stdin.on("end", () => {
   const cmd = String(input?.tool_input?.command || "");
   if (!/\bgit\b/i.test(cmd)) process.exit(0);
   const cwd = input.cwd || process.cwd();
-  const root = path.resolve((process.env.CLAUDE_PROJECT_DIR || cwd).replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/i, ""));
+  const root = projectRoot(input);
   try {
     check(cmd, cwd, root);
   } catch (e) {

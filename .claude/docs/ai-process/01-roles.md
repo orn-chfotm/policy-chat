@@ -19,17 +19,18 @@
 
 | 경로 | 수정 가능 |
 |---|---|
-| `docs/project/`, `docs/ai-process/`, `docs/ai-feedback/`, `docs/README.md`, `CLAUDE.md`, `.claude/`, `policy-chat-backend/{CLAUDE.md,.claude/}`, `policy-chat-admin-frontend/{CLAUDE.md,.claude/}`, `policy-chat-user-frontend/{CLAUDE.md,.claude/}` | CTO는 [사용자가 승인한 제안](04-cto-approval.md)의 대상 파일만. 사용자가 직접 지시하면 메인 세션도 수정한다. 다른 역할은 hook이 차단한다 |
+| `docs/project/`, `docs/reference/`, `docs/ai-feedback/`, `docs/README.md`, `harness.config.json`, 루트와 각 코드 폴더의 `CLAUDE.md`·`.claude/` | CTO는 [사용자가 승인한 제안](04-cto-approval.md)의 대상 파일만. 사용자가 직접 지시하면 메인 세션도 수정한다. 다른 역할은 hook이 차단한다 |
 | `docs/reports/cto/proposals/<id>/` | `proposal.json`은 CTO(결정 후 수정 불가), `decision.json`은 사용자의 답을 받은 메인 세션만, `result.json`은 cto 단계 hook만 |
 | `docs/reports/` | 모든 역할 (보고서). `docs/reports/steps/`는 hook이 자동 기록한다 |
 | `docs/artifacts/design/<topic>/selection.json` | 사용자의 답을 받은 메인 세션만. CTO를 포함한 모든 서브에이전트는 hook이 차단한다 |
 | `docs/artifacts/` | 모든 역할 (산출물, 예: `artifacts/design/`) |
-| `policy-chat-backend/src/`, `policy-chat-admin-frontend/src/`, `policy-chat-user-frontend/src/` 등 코드 | PA (자기 작업 단위 범위만) |
+| 각 코드 폴더의 소스·테스트 | PA (자기 작업 단위 범위만) |
 
 ## 문서 구성 원칙
 
+- 루트 `.claude/`는 여러 프로젝트가 똑같이 쓰는 공통 설정이다. 프로젝트마다 다른 내용은 넣지 않는다. 기계가 읽는 값은 `harness.config.json`에, 읽기 기준·리뷰 기준·필수 리뷰 대상은 `docs/README.md`에 둔다([README](README.md) 2절).
 - 루트 `CLAUDE.md`와 `docs/`는 프로젝트 전체·공통 내용(요구사항, 시스템 구성, 연동 흐름, 역할/워크플로)을 다룬다.
-- BE/FE 기술 내용(스택, 내부 구조, 구현 규약)은 `policy-chat-backend/`, `policy-chat-admin-frontend/`, `policy-chat-user-frontend/`의 `CLAUDE.md`와 `.claude/rules/`에 둔다. 세 폴더는 같은 이름 규칙(`policy-chat-<영역>/.claude/rules/`)을 쓴다.
+- BE/FE 기술 내용(스택, 내부 구조, 구현 규약)은 각 코드 폴더의 `CLAUDE.md`와 `<코드 폴더>/.claude/rules/`에 둔다.
 - 역할별 필수 읽기와 변경 범위별 문서 선택은 `docs/README.md`의 작업 전 읽기 기준을 따른다. PA는 담당 영역의 `CLAUDE.md`와 관련 구현 규칙을 확인하며, 무관한 영역까지 일괄 재독하지 않는다.
 
 다른 역할이 보호 경로 변경이 필요하면 최종 응답으로 상위에 알리고, 메인 세션이 CTO를 호출한다. CTO는 바로 수정하지 않고 제안하며, 결정은 사용자가 한다.

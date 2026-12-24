@@ -13,6 +13,7 @@
 | 요청 | 브라우저 `fetch`. SSE를 쓰면 `ReadableStream`으로 읽는다 |
 | 상태 | React `useState`. 상태 관리 라이브러리 없음 |
 | 배포 | 정적 빌드를 nginx로 제공 |
+| 테스트 | 도구를 정하지 않았다. 빌드로 확인한다 |
 
 이 밖의 라이브러리는 필요할 때 [도입 절차](../../../policy-chat-admin-frontend/.claude/rules/01-stack-and-structure.md)를 거친다.
 

@@ -1,6 +1,6 @@
 # 문서 안내
 
-기준 원본: [사내 규정 AI 챗봇 일반 RAG 개발 기술서 v6.0](../.claude/docs/document/rag-technical-spec-v6.0.md)
+기준 원본: [사내 규정 AI 챗봇 일반 RAG 개발 기술서 v6.0](reference/document/rag-technical-spec-v6.0.md)
 
 - `docs/project/`는 기술서를 영역과 기술별 폴더로 나눈 문서다. 각 문서 첫머리에 근거 절(§)을 적었다.
 - 기술서에 적힌 Qwen 모델은 운영 모델이다. 로컬은 `qwen3.5:4b`를 쓴다.
@@ -94,24 +94,30 @@
 | 권한·보안·테스트 | `quality/`, `ai/rag/` |
 | 라이브러리 추가 | `architecture/02`, `architecture/03` |
 
+## 리뷰 기준
+
+Reviewer가 변경 범위에 맞는 것을 골라 본다. 표의 경로는 `docs/project/` 기준이다. 코드 규약은 각 코드 폴더의 `.claude/rules/`에 있다(레이어 단방향, 연관관계 LAZY 등).
+
+| 구분 | 문서 | 볼 것 |
+|---|---|---|
+| 결정 | `overview/03` | 기술서보다 우선한다 |
+| 공통 | `architecture/01`, `quality/01` | 경계 규칙, 비밀값, 본문·질문·프롬프트 로그 금지 |
+| API 계약 | `backend/01` | 경로, 요청·응답 필드, 상태 코드, 오류 코드가 계약과 같은지 |
+| 업무 규칙 | `backend/02`, `backend/03` | 승인 후 동결, 전체 색인·검증 후 포인터 전환, 실패 시 기존 활성 글 유지 |
+| 데이터 모델 | `database/postgresql/01`, `database/elasticsearch/01` | 컬럼·제약, 마이그레이션이 문서와 같은지, mapping, Basic 기능 범위 |
+| 검색·답변 | `ai/rag/01` | 활성 글만 검색, 출처 검증, 근거 없으면 유보 |
+
+## 필수 리뷰 대상
+
+[작업 흐름](../.claude/docs/ai-process/02-workflow.md) 6절의 공통 대상(인증·보안, DB 마이그레이션, `.claude/`)에 더해 아래 업무를 바꾸면 테스트를 먼저 검토하고 리뷰에서 집중해 본다.
+
+- 발행 전환·색인 Job
+- 검색 범위·출처 검증
+
+## 로컬 실행
+
+[Docker 배포](project/infra/docker/01-deployment.md) 3절을 따른다. Compose 컨테이너와 개발 PC의 Ollama를 쓴다. 로그인은 현재 없다.
+
 ## 작업 절차 문서
 
-작업 절차 문서(`ai-process/`)는 아래 절만 읽는다. 업무·설계 문서는 위의 작업 전 읽기 기준을 따른다. `^## `을 검색해 절의 위치를 찾고 그 부분만 읽는다. 지시서나 읽은 절이 다른 절을 가리킬 때만 더 읽는다.
-
-| 역할 | 읽을 절 |
-|---|---|
-| 메인 세션 | 01 전체, 02의 1·5·6·7절, 03의 1·2·4·6절, 04 전체(제안이 있을 때) |
-| PM | 02의 6·7절, 03의 2·4·6절 |
-| Design | 03의 2·4절 |
-| CTO | 02의 3절, 03의 2절, 04 전체 |
-| PL | 02의 1~3절·6~9절, 03의 1·2·4·6절 |
-| PA | 02의 1절 5항·4절·8절·9절, 03의 2절, 05 전체 |
-| Reviewer | 02의 1절 8항·6절·9절, 03의 2·4절, 05 전체 |
-
-| 문서 | 내용 |
-|---|---|
-| [01-roles](ai-process/01-roles.md) | 역할과 권한 |
-| [02-workflow](ai-process/02-workflow.md) | 작업 흐름 |
-| [03-step-feedback](ai-process/03-step-feedback.md) | 단계 피드백 |
-| [04-cto-approval](ai-process/04-cto-approval.md) | CTO 제안과 사용자 승인 |
-| [05-code-language](ai-process/05-code-language.md) | 소스 코드의 언어 |
+역할과 작업 절차는 모든 프로젝트가 함께 쓰는 [.claude/docs/ai-process](../.claude/docs/ai-process/README.md)에 있다.

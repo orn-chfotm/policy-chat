@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // PA 단계 콜백: 브랜치·커밋을 확인하고 변경 파일을 git에서 직접 뽑는다.
 const { runStep, git, checkResult, validateTest, changedFiles } = require("../lib/step-common");
+const { loadConfig } = require("../lib/project");
 
 runStep({
   step: "pa",
@@ -18,7 +19,7 @@ runStep({
     }
     if (block.status !== "success") return [];
 
-    const base = `develop-${block.task}`;
+    const base = `${loadConfig(ctx.root).branches.integration}-${block.task}`;
     if (!block.branch.startsWith(`${base}-PA`) || !/^\d+$/.test(block.branch.slice(base.length + 3))) {
       return [`branch는 ${base}-PA<N> 형식이어야 한다: ${block.branch}`];
     }
@@ -32,7 +33,7 @@ runStep({
     if (git(ctx, ["merge-base", "--is-ancestor", block.commit, `refs/heads/${base}`]) !== null) {
       return [`커밋 ${block.commit}은 이미 ${base}에 있다. 이번 작업의 새 커밋이 필요하다`];
     }
-    return validateTest(block, changedFiles(ctx, base, block.branch));
+    return validateTest(block, ctx, changedFiles(ctx, base, block.branch));
   },
   feedback(block, ctx) {
     if (checkResult(block, "commit") !== "pass") return {};

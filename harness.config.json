@@ -1,0 +1,4 @@
+{
+  "branches": { "integration": "develop", "release": "main" },
+  "testRequiredDirs": ["policy-chat-backend", "policy-chat-admin-frontend"]
+}

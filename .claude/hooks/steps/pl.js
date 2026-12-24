@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // PL 단계 콜백: 통합 결과와 사용자가 검수할 브랜치를 확인한다.
 const { runStep, git, checkResult, validateTest, changedFiles } = require("../lib/step-common");
+const { loadConfig } = require("../lib/project");
 
 const branchExists = (ctx, name) => git(ctx, ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`]) !== null;
 
@@ -13,17 +14,19 @@ runStep({
       return [`branch에 적은 통합 브랜치가 없다: ${block.branch || "(비어 있음)"}`];
     }
     if (block.status !== "success") return [];
-    if (block.branch !== `develop-${block.task}`) {
-      return [`branch는 develop-${block.task}여야 한다: ${block.branch || "(비어 있음)"}`];
+    const { integration } = loadConfig(ctx.root).branches;
+    if (block.branch !== `${integration}-${block.task}`) {
+      return [`branch는 ${integration}-${block.task}여야 한다: ${block.branch || "(비어 있음)"}`];
     }
-    return validateTest(block, changedFiles(ctx, "develop", block.branch));
+    return validateTest(block, ctx, changedFiles(ctx, integration, block.branch));
   },
   feedback(block, ctx) {
     if (!block.branch || !branchExists(ctx, block.branch)) return {};
     const head = git(ctx, ["rev-parse", `refs/heads/${block.branch}`]);
     const sections = [`**검수할 브랜치:** \`${block.branch}\` (hook이 확인한 HEAD \`${head}\`)`];
-    const files = git(ctx, ["diff", "--name-only", `develop...${block.branch}`]);
-    if (files) sections.push("**develop 대비 변경 파일:**\n" + files.split("\n").map((f) => `- ${f}`).join("\n"));
+    const { integration } = loadConfig(ctx.root).branches;
+    const files = git(ctx, ["diff", "--name-only", `${integration}...${block.branch}`]);
+    if (files) sections.push(`**${integration} 대비 변경 파일:**\n` + files.split("\n").map((f) => `- ${f}`).join("\n"));
     return { sections };
   },
 });

@@ -29,8 +29,8 @@
 - 승인은 `applied`가 기록될 때까지 유효하다. 일부만 적용했거나 실패하면 열린 상태로 남는다. 다시 적용할 때 CTO는 대상 파일의 `git diff`로 이미 반영된 부분을 확인하고 남은 부분만 적용한다. 승인 뒤 다른 변경으로 대상 문장이 달라져 승인한 내용을 그대로 적용할 수 없으면 수정하지 않고 `<id>-r2`를 만든다.
 - 사용자가 승인을 취소하면 메인 세션이 `decision.json`을 `rejected`로 바꾸고 `note`에 취소 사유를 쓴다. 이미 수정된 대상 파일은 `git diff`로 사용자에게 보여주고, 되돌릴지는 사용자가 정한다(되돌리기는 메인 세션이 한다).
 - 반려된 제안은 새 근거가 없으면 다시 올리지 않는다. 사유는 `decision.json`의 `note`에 남긴다.
-- hook 코드(`.claude/hooks/`의 파일)를 바꾸는 제안은 `change`에 확인할 사례를 적는다. 바뀐 동작마다 통과 1건과 차단(또는 보완 요구) 1건 이상이다. 경로 처리를 바꾸면 Windows 경로(`\`)와 worktree 경로(`.claude/worktrees/<name>/`) 사례를 넣는다. 적용한 뒤 CTO는 사례마다 입력 JSON을 Write로 임시 폴더에 만들고 `node <hook 파일> < <입력 파일>`로 실행한다. step hook은 기록 파일을 쓰므로 `CLAUDE_PROJECT_DIR`을 임시 폴더로 지정한다(이때 git 브랜치·커밋 검사는 확인할 수 없으므로 그렇게 적는다). 명령, 종료 코드, 출력을 `docs` evidence에 쓴다.
-- 그 밖의 설정을 바꾸는 제안은 `change`에 효과를 확인할 방법을 적는다. 적용한 뒤 확인한 방법과 결과를 `docs` evidence에 쓴다. `.claude/settings.json`의 hook 등록(이벤트, `matcher`, `command`)을 바꾸면, 새 세션에서 그 이벤트와 `matcher`에 맞는 동작을 한 번 일으켜 hook의 효과(차단 메시지, `docs/reports/steps/<role>/` 기록 등)가 나타나는지 확인한다. 등록을 지운 경우는 효과가 나타나지 않는지 확인한다. 다른 설정(예: `worktree.baseRef`)은 그 설정이 바꾸는 동작을 한 번 실행해 확인한다.
+- hook 코드(`.claude/hooks/`의 파일)를 바꾸는 제안은 `change`에 확인할 사례를 적는다. 바뀐 동작마다 통과 1건과 차단(또는 보완 요구) 1건 이상이다. 경로 처리를 바꾸면 Windows 경로(`\`)와 worktree 경로(`worktrees/<name>/`) 사례를 넣는다. 적용한 뒤 CTO는 사례마다 입력 JSON을 Write로 임시 폴더에 만들고 `node <hook 파일> < <입력 파일>`로 실행한다. step hook은 기록 파일을 쓰므로 `CLAUDE_PROJECT_DIR`을 임시 폴더로 지정한다(이때 git 브랜치·커밋 검사는 확인할 수 없으므로 그렇게 적는다). 명령, 종료 코드, 출력을 `docs` evidence에 쓴다.
+- 그 밖의 설정을 바꾸는 제안은 `change`에 효과를 확인할 방법을 적는다. 적용한 뒤 확인한 방법과 결과를 `docs` evidence에 쓴다. `.claude/settings.json`의 hook 등록(이벤트, `matcher`, `command`)을 바꾸면, 새 세션에서 그 이벤트와 `matcher`에 맞는 동작을 한 번 일으켜 hook의 효과(차단 메시지, `docs/reports/steps/<role>/` 기록 등)가 나타나는지 확인한다. 등록을 지운 경우는 효과가 나타나지 않는지 확인한다. 다른 설정은 그 설정이 바꾸는 동작을 한 번 실행해 확인한다.
 - 위 확인을 하지 못했거나 결과가 기대와 다르면 `applied`로 보고하지 않는다. 파일 적용을 마치고 확인만 남았으면 `verifying`에 제안 id를, `files`에 대상 파일을 모두 적어 보고한다. 승인은 열린 상태로 남고, 확인 결과를 받은 뒤 `applied`로 다시 보고한다.
 - 메인 세션이 사용자 지시로 hook·설정을 직접 고칠 때도 같은 확인을 하고 결과를 사용자에게 보여준다.
 
@@ -60,7 +60,7 @@
   "type": "doc",
   "title": "게시글 API 계약 확정",
   "reason": "FE·BE 병렬 작업 전에 확정할 게시글 API의 필드와 오류 코드가 계약 문서에 없다",
-  "evidence": "docs/ai-process/02-workflow.md 3절은 착수 전 작성을 요구한다",
+  "evidence": ".claude/docs/ai-process/02-workflow.md 3절은 착수 전 작성을 요구한다",
   "change": "게시글 API의 요청·응답·오류·권한·페이징을 계약 문서에 추가한다",
   "files": ["docs/project/backend/01-api-contract.md"],
   "recommendation": "게시글 기능 착수 전에 추가",

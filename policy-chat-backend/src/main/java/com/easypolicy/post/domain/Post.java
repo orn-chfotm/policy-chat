@@ -63,6 +63,19 @@ public class Post extends BaseTimeEntity {
         markUpdated();
     }
 
+    /** 제목을 바꾸고 수정 시각을 남긴다. {@code DRAFT}만 바꿀 수 있다. */
+    public void rename(String title) {
+        changeContent();
+        this.title = title;
+    }
+
+    /** 편집을 시작할 때 받은 수정 시각과 다르면 그 사이 글이 바뀐 것이다. */
+    public void requireUnchangedSince(Instant updatedAt) {
+        if (!getUpdatedAt().equals(updatedAt)) {
+            throw new ApplicationException(PostExceptionCode.POST_EDIT_CONFLICT);
+        }
+    }
+
     /** 내용을 동결한다. {@code DRAFT}가 아니면 승인할 수 없다. */
     public void approve(Instant now) {
         requireDraft();

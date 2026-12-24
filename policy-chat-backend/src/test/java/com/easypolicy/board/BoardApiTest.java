@@ -31,6 +31,23 @@ class BoardApiTest extends ApiTest {
     }
 
     @Test
+    void changesStatusOnly() throws Exception {
+        long id = createBoard();
+        for (String status : new String[] {"INACTIVE", "ACTIVE"}) {
+            patchJson("{\"status\":\"%s\"}".formatted(status), "/api/boards/{id}", id).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.status").value(status))
+                    .andExpect(jsonPath("$.data.name").value("복지규정"));
+            getJson("/api/boards").andExpect(jsonPath("$.data[?(@.id == %d)].status".formatted(id)).value(status));
+        }
+        patchJson("{}", "/api/boards/{id}", id).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("status"));
+        patchJson("{\"status\":\"CLOSED\"}", "/api/boards/{id}", id).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        patchJson("{\"status\":\"ACTIVE\"}", "/api/boards/0").andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+    }
+
+    @Test
     void rejectsBlankNameAndBrokenJson() throws Exception {
         postJson("{\"name\":\" \"}", "/api/boards").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details[0].field").value("name"));

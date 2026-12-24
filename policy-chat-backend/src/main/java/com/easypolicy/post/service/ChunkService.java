@@ -70,9 +70,7 @@ public class ChunkService {
     public ChunkTreeResponse update(Long postId, ChunkTreeUpdateRequest request) {
         Post post = lock(postId);
         post.requireDraft();
-        if (!post.getUpdatedAt().equals(request.updatedAt())) {
-            throw new ApplicationException(PostExceptionCode.POST_EDIT_CONFLICT);
-        }
+        post.requireUnchangedSince(request.updatedAt());
         requireTree(request.chunks());
         requireSources(postId, request.chunks());
         requireRelations(request);

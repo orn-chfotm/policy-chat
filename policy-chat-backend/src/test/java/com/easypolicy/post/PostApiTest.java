@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
 
 class PostApiTest extends ApiTest {
 
@@ -69,6 +70,38 @@ class PostApiTest extends ApiTest {
         saveChunks(postId, "", "").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
         upload(postId, "%PDF-1.4".getBytes()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
+    }
+
+    @Test
+    void renamesDraftAndRejectsStaleOrFrozenPost() throws Exception {
+        long postId = createPost();
+        saveChunks(postId, node("a", null, null, "CONTENT", "본문", ""), "").andExpect(status().isOk());
+        String opened = read(getJson("/api/posts/{id}", postId), "$.data.post.updatedAt");
+
+        String renamed = read(rename(postId, "  새 제목  ", opened).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("새 제목")), "$.data.updatedAt");
+
+        // 열어 둔 편집기는 응답의 새 수정 시각으로 이어서 저장한다
+        saveChunks(postId, opened, "", "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POST_EDIT_CONFLICT"));
+        rename(postId, "늦은 제목", opened).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POST_EDIT_CONFLICT"));
+        String saved = read(saveChunks(postId, renamed, node("a", null, null, "CONTENT", "본문", ""), "")
+                .andExpect(status().isOk()), "$.data.updatedAt");
+
+        rename(postId, " ", saved).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("title"));
+        rename(postId, "가".repeat(201), saved).andExpect(status().isBadRequest());
+        String longest = read(rename(postId, "가".repeat(200), saved).andExpect(status().isOk()), "$.data.updatedAt");
+        rename(0, "제목", longest).andExpect(status().isNotFound());
+
+        String approved = read(postJson("", "/api/posts/{id}/approve", postId), "$.data.updatedAt");
+        rename(postId, "제목", approved).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
+    }
+
+    private ResultActions rename(long postId, String title, String updatedAt) throws Exception {
+        return patchJson("{\"title\":\"%s\",\"updatedAt\":\"%s\"}".formatted(title, updatedAt), "/api/posts/{id}", postId);
     }
 
     @Test

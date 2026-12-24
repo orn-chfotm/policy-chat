@@ -42,7 +42,7 @@ public class PostFileStorage {
         return root.resolve(storageKey);
     }
 
-    /** 게시글에 등록하지 못한 파일을 지운다. */
+    /** 게시글에 등록하지 못했거나 어느 게시글도 쓰지 않는 파일을 지운다. */
     public void delete(String storageKey) {
         try {
             Files.deleteIfExists(resolve(storageKey));

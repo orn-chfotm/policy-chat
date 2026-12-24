@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.easypolicy.ApiTest;
+import com.easypolicy.post.service.PostFileStorage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Duration;
@@ -18,10 +19,18 @@ import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** 실제 PDF를 만들어 별도 프로세스의 추출까지 확인한다. */
 class ParsingApiTest extends ApiTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PostFileStorage postFileStorage;
 
     @Test
     void extractsPagesAndTableIntoDraftChunks() throws Exception {
@@ -97,6 +106,86 @@ class ParsingApiTest extends ApiTest {
                 .andExpect(jsonPath("$.code").value("POST_FILE_COUNT_EXCEEDED"));
         getJson("/api/posts/{id}/parse-jobs", postId).andExpect(jsonPath("$.data").isEmpty());
         getJson("/api/posts/0/parse-jobs").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void removesFileOnlyWhenNothingUsesIt() throws Exception {
+        long postId = createPost();
+        byte[] pdf = pdf(List.of("Page"), false);
+        long fileId = readNumber(upload(postId, pdf), "$.data[0].fileId");
+        awaitJobs(postId);
+        removeFile(postId, fileId).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POST_FILE_IN_USE"));
+        removeFile(createPost(), fileId).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("POST_FILE_NOT_FOUND"));
+        removeFile(0, fileId).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
+
+        long copyId = readNumber(postJson("", "/api/posts/{id}/copy", postId), "$.data.postId");
+        long copiedFileId = readNumber(getJson("/api/posts/{id}", copyId), "$.data.files[0].id");
+        String storageKey = jdbc.queryForObject("select storage_key from post_files where file_id = ?", String.class,
+                fileId);
+        saveChunks(postId, "", "").andExpect(status().isOk());
+        String updatedAt = read(getJson("/api/posts/{id}", postId), "$.data.post.updatedAt");
+
+        removeFile(postId, fileId).andExpect(status().isNoContent());
+
+        // 열어 둔 편집기의 저장을 막지 않는다. 복제한 글이 쓰는 원본은 남긴다
+        getJson("/api/posts/{id}", postId).andExpect(jsonPath("$.data.files").isEmpty())
+                .andExpect(jsonPath("$.data.post.updatedAt").value(updatedAt));
+        getJson("/api/posts/{id}/parse-jobs", postId).andExpect(jsonPath("$.data").isEmpty());
+        getJson("/api/posts/{postId}/files/{fileId}", copyId, copiedFileId).andExpect(status().isOk())
+                .andExpect(content().bytes(pdf));
+
+        saveChunks(copyId, "", "").andExpect(status().isOk());
+        removeFile(copyId, copiedFileId).andExpect(status().isNoContent());
+        assertThat(postFileStorage.resolve(storageKey)).doesNotExist();
+    }
+
+    @Test
+    void doesNotRemoveFileWhileParsingOrAfterApprove() throws Exception {
+        long postId = createPost();
+        upload(postId, "%PDF-broken".getBytes());
+        long fileId = readNumber(awaitJobs(postId), "$.data[0].fileId");
+        jdbc.update("update parse_jobs set state = 'RUNNING' where post_id = ?", postId);
+        removeFile(postId, fileId).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POST_PARSING_IN_PROGRESS"));
+        jdbc.update("update parse_jobs set state = 'FAILED' where post_id = ?", postId);
+        saveChunks(postId, node("a", null, null, "CONTENT", "본문", ""), "").andExpect(status().isOk());
+        postJson("", "/api/posts/{id}/approve", postId).andExpect(status().isOk());
+
+        removeFile(postId, fileId).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
+        long jobId = readNumber(getJson("/api/posts/{id}/parse-jobs", postId), "$.data[0].jobId");
+        retry(postId, jobId).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
+    }
+
+    @Test
+    void retriesOnlyFailedJob() throws Exception {
+        long postId = createPost();
+        upload(postId, pdf(List.of("Page"), false));
+        long jobId = readNumber(awaitJobs(postId), "$.data[0].jobId");
+        retry(postId, jobId).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARSING_JOB_NOT_FAILED"));
+        retry(createPost(), jobId).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PARSING_JOB_NOT_FOUND"));
+
+        saveChunks(postId, "", "").andExpect(status().isOk());
+        jdbc.update("update parse_jobs set state = 'FAILED', error = '실패' where job_id = ?", jobId);
+        retry(postId, jobId).andExpect(status().isAccepted()).andExpect(jsonPath("$.data.state").value("PENDING"))
+                .andExpect(jsonPath("$.data.error").isEmpty());
+
+        awaitJobs(postId).andExpect(jsonPath("$.data[0].state").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.data[0].attempt").value(2))
+                .andExpect(jsonPath("$.data[0].error").isEmpty());
+        getJson("/api/posts/{id}/chunks", postId).andExpect(jsonPath("$.data.chunks[0].content").value("Page"));
+    }
+
+    private ResultActions removeFile(long postId, long fileId) throws Exception {
+        return deletePath("/api/posts/{postId}/files/{fileId}", postId, fileId);
+    }
+
+    private ResultActions retry(long postId, long jobId) throws Exception {
+        return postJson("", "/api/posts/{postId}/parse-jobs/{jobId}/retry", postId, jobId);
     }
 
     private ResultActions awaitJobs(long postId) {

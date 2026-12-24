@@ -9,6 +9,7 @@ import com.easypolicy.post.dto.PostCreateRequest;
 import com.easypolicy.post.dto.PostDetailResponse;
 import com.easypolicy.post.dto.PostListResponse;
 import com.easypolicy.post.dto.PostResponse;
+import com.easypolicy.post.dto.PostTitleRequest;
 import com.easypolicy.post.repository.PostRepository;
 import java.time.Instant;
 import java.util.Map;
@@ -58,6 +59,22 @@ public class PostService {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND));
         return new PostDetailResponse(PostResponse.from(post), postFileService.getAll(postId));
+    }
+
+    /**
+     * 게시글 제목을 바꾼다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
+     *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때,
+     *         {@code POST_EDIT_CONFLICT}: 조회한 뒤에 글이 바뀌었을 때
+     */
+    @Transactional
+    public PostResponse rename(Long postId, PostTitleRequest request) {
+        Post post = lock(postId);
+        post.requireDraft();
+        post.requireUnchangedSince(request.updatedAt());
+        post.rename(request.title());
+        return PostResponse.from(postRepository.saveAndFlush(post));
     }
 
     /**

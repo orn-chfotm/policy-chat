@@ -1,9 +1,12 @@
 package com.easypolicy.parsing.service;
 
+import com.easypolicy.global.error.exception.ApplicationException;
+import com.easypolicy.parsing.code.ParsingExceptionCode;
 import com.easypolicy.parsing.domain.ParseJob;
 import com.easypolicy.parsing.domain.ParseJobState;
 import com.easypolicy.parsing.dto.ParseJobResponse;
 import com.easypolicy.parsing.repository.ParseJobRepository;
+import com.easypolicy.post.code.PostExceptionCode;
 import com.easypolicy.post.domain.StoredFile;
 import com.easypolicy.post.dto.DraftChunk;
 import com.easypolicy.post.service.ChunkService;
@@ -37,6 +40,43 @@ public class ParseJobService implements ParsingStatusChecker {
     /** 게시글의 작업을 만든 순서로 조회한다. 게시글이 없으면 빈 목록이다. */
     public List<ParseJobResponse> getAll(Long postId) {
         return parseJobRepository.findByPostIdOrderByIdAsc(postId).stream().map(ParseJobResponse::from).toList();
+    }
+
+    /**
+     * 실패한 작업을 다시 대기시킨다. 승인한 글에 초안이 붙지 않게 게시글을 잠근다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
+     *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때,
+     *         {@code PARSING_JOB_NOT_FOUND}: 이 게시글의 작업이 아닐 때,
+     *         {@code PARSING_JOB_NOT_FAILED}: 실패한 작업이 아닐 때
+     */
+    @Transactional
+    public ParseJobResponse retry(Long postId, Long jobId) {
+        postFileService.lockDraft(postId);
+        ParseJob job = parseJobRepository.findByIdAndPostId(jobId, postId)
+                .orElseThrow(() -> new ApplicationException(ParsingExceptionCode.PARSING_JOB_NOT_FOUND));
+        job.retry();
+        return ParseJobResponse.from(job);
+    }
+
+    /**
+     * 파일과 그 추출 작업을 게시글에서 지운다.
+     *
+     * @return 저장소에서 지울 위치. 복제한 글이 같은 원본을 쓰고 있으면 비어 있다
+     * @throws ApplicationException {@code POST_PARSING_IN_PROGRESS}: 이 파일의 추출이 끝나지 않았을 때. 나머지 오류는
+     *         {@link PostFileService#lockDraft}, {@link PostFileService#remove}와 같다
+     */
+    @Transactional
+    public Optional<String> removeFile(Long postId, Long fileId) {
+        postFileService.lockDraft(postId);
+        List<ParseJob> jobs = parseJobRepository.findByPostIdAndFileId(postId, fileId);
+        if (jobs.stream().anyMatch(ParseJob::isInProgress)) {
+            throw new ApplicationException(PostExceptionCode.POST_PARSING_IN_PROGRESS);
+        }
+        // 작업이 파일 행을 참조하므로 먼저 지운다
+        parseJobRepository.deleteAll(jobs);
+        parseJobRepository.flush();
+        return postFileService.remove(postId, fileId);
     }
 
     @Override

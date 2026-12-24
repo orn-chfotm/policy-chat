@@ -40,6 +40,10 @@ public class Board extends BaseTimeEntity {
         return new Board(name);
     }
 
+    public void changeStatus(BoardStatus status) {
+        this.status = status;
+    }
+
     public Long getId() {
         return id;
     }

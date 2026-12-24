@@ -1,6 +1,8 @@
 package com.easypolicy.parsing.domain;
 
 import com.easypolicy.global.domain.BaseTimeEntity;
+import com.easypolicy.global.error.exception.ApplicationException;
+import com.easypolicy.parsing.code.ParsingExceptionCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -56,6 +58,19 @@ public class ParseJob extends BaseTimeEntity {
     /** 서버가 멈춰 끝내지 못한 작업을 처음부터 다시 하게 한다. */
     public void requeue() {
         this.state = ParseJobState.PENDING;
+    }
+
+    /** 실패한 작업을 다시 대기시킨다. */
+    public void retry() {
+        if (state != ParseJobState.FAILED) {
+            throw new ApplicationException(ParsingExceptionCode.PARSING_JOB_NOT_FAILED);
+        }
+        this.state = ParseJobState.PENDING;
+        this.error = null;
+    }
+
+    public boolean isInProgress() {
+        return state == ParseJobState.PENDING || state == ParseJobState.RUNNING;
     }
 
     public void succeed() {

@@ -12,4 +12,6 @@ public interface PostFileRepository extends JpaRepository<PostFile, Long> {
     Optional<PostFile> findByIdAndPostId(Long id, Long postId);
 
     int countByPostId(Long postId);
+
+    boolean existsByStorageKey(String storageKey);
 }

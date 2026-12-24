@@ -61,6 +61,16 @@ public class ParsingService {
         return parseJobService.getAll(postId);
     }
 
+    /** 실패한 추출 작업을 다시 대기시킨다. 오류는 {@link ParseJobService#retry}와 같다. */
+    public ParseJobResponse retry(Long postId, Long jobId) {
+        return parseJobService.retry(postId, jobId);
+    }
+
+    /** 올린 파일을 지운다. 원본은 DB 반영이 끝난 뒤에 지운다. 오류는 {@link ParseJobService#removeFile}과 같다. */
+    public void removeFile(Long postId, Long fileId) {
+        parseJobService.removeFile(postId, fileId).ifPresent(postFileStorage::delete);
+    }
+
     // 브라우저가 보낸 형식은 믿지 않고 파일 앞부분으로 판단한다
     private static void requirePdf(MultipartFile file) {
         try (InputStream input = file.getInputStream()) {

@@ -1,8 +1,10 @@
 package com.easypolicy.board.service;
 
 import com.easypolicy.board.code.BoardExceptionCode;
+import com.easypolicy.board.domain.Board;
 import com.easypolicy.board.dto.BoardCreateRequest;
 import com.easypolicy.board.dto.BoardResponse;
+import com.easypolicy.board.dto.BoardStatusRequest;
 import com.easypolicy.board.repository.BoardRepository;
 import com.easypolicy.global.error.exception.ApplicationException;
 import java.util.List;
@@ -23,6 +25,18 @@ public class BoardService {
         return BoardResponse.from(boardRepository.save(request.toEntity()));
     }
 
+    /**
+     * 게시판 상태를 바꾼다. 게시글과 챗봇 검색에는 영향을 주지 않는다.
+     *
+     * @throws ApplicationException {@code BOARD_NOT_FOUND}: 게시판이 없을 때
+     */
+    @Transactional
+    public BoardResponse changeStatus(Long boardId, BoardStatusRequest request) {
+        Board board = find(boardId);
+        board.changeStatus(request.status());
+        return BoardResponse.from(board);
+    }
+
     /** 모든 게시판을 만든 순서로 조회한다. */
     public List<BoardResponse> getAll() {
         return boardRepository.findAllByOrderByIdAsc().stream().map(BoardResponse::from).toList();
@@ -34,8 +48,11 @@ public class BoardService {
      * @throws ApplicationException {@code BOARD_NOT_FOUND}: 게시판이 없을 때
      */
     public BoardResponse get(Long boardId) {
+        return BoardResponse.from(find(boardId));
+    }
+
+    private Board find(Long boardId) {
         return boardRepository.findById(boardId)
-                .map(BoardResponse::from)
                 .orElseThrow(() -> new ApplicationException(BoardExceptionCode.BOARD_NOT_FOUND));
     }
 }

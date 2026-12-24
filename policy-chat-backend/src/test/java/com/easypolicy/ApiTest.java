@@ -1,7 +1,9 @@
 package com.easypolicy;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
@@ -39,6 +41,14 @@ public abstract class ApiTest {
 
     protected ResultActions putJson(String body, String path, Object... args) throws Exception {
         return mvc.perform(put(path, args).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    protected ResultActions patchJson(String body, String path, Object... args) throws Exception {
+        return mvc.perform(patch(path, args).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    protected ResultActions deletePath(String path, Object... args) throws Exception {
+        return mvc.perform(delete(path, args));
     }
 
     protected ResultActions upload(long postId, byte[]... pdfs) throws Exception {

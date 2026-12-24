@@ -2,10 +2,12 @@ package com.easypolicy.board.controller;
 
 import com.easypolicy.board.dto.BoardCreateRequest;
 import com.easypolicy.board.dto.BoardResponse;
+import com.easypolicy.board.dto.BoardStatusRequest;
 import com.easypolicy.board.service.BoardService;
 import com.easypolicy.global.response.FailResponse;
 import com.easypolicy.global.response.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -16,12 +18,14 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "게시판", description = "게시판 생성·조회")
+@Tag(name = "게시판", description = "게시판 생성·조회·상태 변경")
 @RestController
 @RequiredArgsConstructor
 public class BoardController {
@@ -45,5 +49,19 @@ public class BoardController {
     @GetMapping("/api/boards")
     public SuccessResponse<List<BoardResponse>> getAll() {
         return SuccessResponse.of(boardService.getAll());
+    }
+
+    @Operation(summary = "게시판 상태 변경", description = "사용 여부만 바꾼다. 게시글과 챗봇 검색에는 영향을 주지 않는다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "변경 성공"),
+            @ApiResponse(responseCode = "400", description = "`INVALID_INPUT`: 입력값이 올바르지 않다.",
+                    content = @Content(schema = @Schema(implementation = FailResponse.class))),
+            @ApiResponse(responseCode = "404", description = "`BOARD_NOT_FOUND`: 게시판이 없다.",
+                    content = @Content(schema = @Schema(implementation = FailResponse.class)))
+    })
+    @PatchMapping("/api/boards/{id}")
+    public SuccessResponse<BoardResponse> changeStatus(@Parameter(description = "게시판 id") @PathVariable Long id,
+            @Valid @RequestBody BoardStatusRequest request) {
+        return SuccessResponse.of(boardService.changeStatus(id, request));
     }
 }

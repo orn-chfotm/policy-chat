@@ -11,6 +11,7 @@ public enum PostExceptionCode implements ExceptionCode {
     POST_CONTENT_INCOMPLETE(HttpStatus.CONFLICT, "본문이 있는 청크가 없거나 본문이 비어 있는 청크가 있습니다."),
     POST_FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다."),
     POST_FILE_COUNT_EXCEEDED(HttpStatus.CONFLICT, "게시글에 올릴 수 있는 파일 수를 넘었습니다."),
+    POST_FILE_IN_USE(HttpStatus.CONFLICT, "이 파일에서 만든 청크가 남아 있습니다. 청크를 먼저 삭제해주세요."),
     CHUNK_INVALID_TREE(HttpStatus.BAD_REQUEST, "청크의 상하 관계가 올바르지 않습니다."),
     CHUNK_INVALID_RELATION(HttpStatus.BAD_REQUEST, "연관 청크의 연결이 올바르지 않습니다."),
     CHUNK_INVALID_SOURCE(HttpStatus.BAD_REQUEST, "청크의 출처가 올바르지 않습니다."),

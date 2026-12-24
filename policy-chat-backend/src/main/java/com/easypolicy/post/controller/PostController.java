@@ -8,6 +8,7 @@ import com.easypolicy.post.dto.PostCreateRequest;
 import com.easypolicy.post.dto.PostDetailResponse;
 import com.easypolicy.post.dto.PostListResponse;
 import com.easypolicy.post.dto.PostResponse;
+import com.easypolicy.post.dto.PostTitleRequest;
 import com.easypolicy.post.service.PostFileService;
 import com.easypolicy.post.service.PostFileStorage;
 import com.easypolicy.post.service.PostService;
@@ -29,6 +30,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -79,6 +81,23 @@ public class PostController {
     @GetMapping("/api/posts/{id}")
     public SuccessResponse<PostDetailResponse> get(@Parameter(description = "게시글 id") @PathVariable Long id) {
         return SuccessResponse.of(postService.get(id));
+    }
+
+    @Operation(summary = "게시글 제목 수정", description = "작성 중인 게시글의 제목을 바꾼다. 응답의 새 수정 시각을 다음 저장에 쓴다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "수정 성공"),
+            @ApiResponse(responseCode = "400", description = "`INVALID_INPUT`: 입력값이 올바르지 않다.",
+                    content = @Content(schema = @Schema(implementation = FailResponse.class))),
+            @ApiResponse(responseCode = "404", description = "`POST_NOT_FOUND`: 게시글이 없다.",
+                    content = @Content(schema = @Schema(implementation = FailResponse.class))),
+            @ApiResponse(responseCode = "409", description = "`POST_NOT_DRAFT`: 작성 중인 게시글이 아니다. "
+                    + "`POST_EDIT_CONFLICT`: 조회한 뒤에 글이 바뀌었다.",
+                    content = @Content(schema = @Schema(implementation = FailResponse.class)))
+    })
+    @PatchMapping("/api/posts/{id}")
+    public SuccessResponse<PostResponse> rename(@Parameter(description = "게시글 id") @PathVariable Long id,
+            @Valid @RequestBody PostTitleRequest request) {
+        return SuccessResponse.of(postService.rename(id, request));
     }
 
     @Operation(summary = "게시글 복제", description = "글 전체를 같은 게시판의 새 작성 중 게시글로 복제한다. 원본은 바뀌지 않는다.")

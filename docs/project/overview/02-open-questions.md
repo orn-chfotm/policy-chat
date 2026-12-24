@@ -14,7 +14,6 @@
 |---|---|---|---|
 | Q-10 | 명확화 질문을 반환할 때의 `status` 값은? | `ANSWERED`, `NO_EVIDENCE`, `CONFLICT`만 나온다 | [backend/01-api-contract](../backend/01-api-contract.md), [ai/rag/01-query](../ai/rag/01-query.md) |
 | Q-16 | 문맥 확장 청크는 ES와 PostgreSQL 중 어디에서 조회하는가? | "제한 조회", "ID 직접 get 우회 금지"만 있다 | [backend/01-api-contract](../backend/01-api-contract.md), [ai/rag/01-query](../ai/rag/01-query.md) |
-| Q-20 | ES에는 발행 중인 글의 청크만 두는가, 과거 글의 청크도 두고 `active_post_id`로 거르는가? | D-13은 ES에 올라간 청크를 기준으로 답한다고 정했다. 기존 설계는 발행 전환 중 두 글이 함께 있을 수 있어 `active_post_id` 필터로 거른다. ES 연결 전에 정한다 | [ai/rag/01-query](../ai/rag/01-query.md), [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |
 
 ## 3. 수치
 

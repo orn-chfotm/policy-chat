@@ -1,6 +1,6 @@
 # 색인과 발행
 
-> 근거: 기술서 v6.0 §10, §13, §14, §15 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-02, D-05, D-08
+> 근거: 기술서 v6.0 §10, §13, §14, §15 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-02, D-05, D-08, D-24
 
 ## 1. 원칙
 
@@ -67,6 +67,7 @@ lease 시간, heartbeat 주기, 재시도 횟수는 기술서에 없다([overvie
 
 ## 7. 정리와 복원
 
+- ES에는 발행 중인 글의 청크만 둔다(D-24).
 - 전환 후 이전 글의 ES 문서를 해당 `boardId + postId` 조건으로 삭제한다. 삭제 전에 활성 포인터를 다시 확인하고, 진행 중 요청의 grace와 이전 writer 종료를 확인한다.
 - 정리에 실패하면 정리를 재시도한다. PostgreSQL 원본은 보존한다.
 - 과거 글 재발행은 8절을 따른다.

@@ -16,7 +16,7 @@
 | D-10 | 게시판 생성·조회, 글·청크 조회, 파싱 상태 조회, 색인 재시도 API를 추가한다 | API 표에 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
 | D-11 | 로컬은 app·PostgreSQL·ES를 하나의 Compose 프로젝트에서 목적별 컨테이너로 실행하고, Ollama는 개발 PC의 것을 쓴다. 로컬 임베딩은 `bge-m3` | 운영 배포만 기재(§24) | [infra/docker/01-deployment](../infra/docker/01-deployment.md) |
 | D-12 | 코드 폴더는 `policy-chat-backend/`, `policy-chat-admin-frontend/`(관리자), `policy-chat-user-frontend/`(채팅)이다. BE/FE 구현 규칙은 cashnest 문서를 바탕으로 각 폴더의 `.claude/rules/`에 둔다 | 폴더 구성 없음 | [docs/README](../../README.md) |
-| D-13 | 챗봇은 게시판을 기준으로 검색하지 않는다. 게시판에서 ES로 올라간 청크를 기준으로 답한다. 게시판 상태(`boards.status`)는 검색에 영향을 주지 않는다 | 게시판별 활성 글로 검색 범위 계산(§15, §19) | [ai/rag/01-query](../ai/rag/01-query.md). 기존 `active_post_id` 필터와의 관계는 Q-20 |
+| D-13 | 챗봇은 게시판을 기준으로 검색하지 않는다. 게시판에서 ES로 올라간 청크를 기준으로 답한다. 게시판 상태(`boards.status`)는 검색에 영향을 주지 않는다 | 게시판별 활성 글로 검색 범위 계산(§15, §19) | [ai/rag/01-query](../ai/rag/01-query.md). ES에 두는 범위는 D-24 |
 | D-14 | 관리자 게시판, 업로드 파일의 텍스트 추출, 연관 청크 연결 등 관리자 기능을 먼저 만들고, 그다음 ES 연결과 색인을 만든다 | 1~3주차에 나눠 병행(§29) | 작업 순서 |
 | D-15 | 상태 값과 컬럼 길이: 게시판 `ACTIVE`/`INACTIVE`, 파싱 `PENDING`/`RUNNING`/`SUCCEEDED`/`FAILED`, 게시판 이름 100자, 게시글·청크 제목 200자, 청크 본문 `text` | 값 없음(§11) | [database/postgresql/01-data-model](../database/postgresql/01-data-model.md) |
 | D-16 | 초안 청크는 조 단위, 조가 없는 문서는 페이지 단위로 나눈다. 장·절은 `GROUP`이다 | 300~800 토큰은 시작 후보(§10) | [backend/02-post-and-chunking](../backend/02-post-and-chunking.md) |
@@ -27,3 +27,4 @@
 | D-21 | 청크별 검수 상태와 완료율은 두지 않는다. 청크는 각각 고치고 승인은 게시글 전체에 한다 | 검수 상태 없음(§11). 같은 방향 | [frontend/01-admin](../frontend/01-admin.md) |
 | D-22 | 청크를 고친 뒤 포커스가 나가면 저장할지 묻고, 취소하면 고치기 전으로 되돌린다 | 없음 | [frontend/01-admin](../frontend/01-admin.md) |
 | D-23 | 게시글 제목 수정, 파일 삭제, 추출 재시도, 게시판 상태 변경 API를 추가한다 | API 표에 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
+| D-24 | ES에는 발행 중인 글의 청크만 둔다. 마지막 규정이 기준이므로 이전 규정은 ES에 두지 않는다 | 전환 후 이전 글의 ES 문서 삭제(§14). 같은 방향 | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |

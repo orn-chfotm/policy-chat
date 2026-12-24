@@ -31,9 +31,10 @@
 | `GET /api/posts/{postId}/files/{fileId}` | 파일 원본. 게시글 소속·권한 재검증 |
 | `PUT /api/posts/{id}/chunks` | DRAFT 계층 편집·직접 입력·청크 관계. 순환·소속·동시편집 검사 |
 | `POST /api/posts/{id}/approve` | 검수 완료 및 내용 동결. 파싱 작업 완료, 유효성 검사, 동시편집 검사 필수 |
-| `POST /api/posts/{id}/publish` | 승인된 글(`APPROVED`) 또는 과거 글(`ARCHIVED`)의 전체 색인 요청. `Idempotency-Key`, `202` + jobId |
+| `POST /api/posts/{id}/publish` | 승인된 글(`APPROVED`) 또는 과거 글(`ARCHIVED`)의 전체 색인 요청. `Idempotency-Key`, `202` + Job |
 | `GET /api/jobs/{id}` | `QUEUED`/`RUNNING`/`VERIFYING`/`SUCCESS`/`FAILED`, 진행률 |
-| `POST /api/jobs/{id}/retry` | `FAILED` 색인 Job을 다시 `QUEUED`로 **(추가)** |
+| `GET /api/posts/{id}/indexing-jobs` | 글의 색인 Job 목록. 최근 것이 먼저 **(추가)** |
+| `POST /api/jobs/{id}/retry` | `FAILED` 색인 Job을 다시 `QUEUED`로. `202` **(추가)** |
 | `POST /api/chat/query` | 질문, 제한 history. 출처 포함 응답 또는 SSE |
 
 **(추가)**는 기술서 API 표에 없어 사용자 결정으로 더한 것이다. 경로는 초안이며 구현 전에 확정한다. 권한 관리 API는 대상 사용자가 없으므로 사용자 식별을 도입할 때 만든다.
@@ -51,10 +52,37 @@
 - 승인과 복제는 대기·진행 중인 추출 작업이 있으면 409다. 실패한 작업은 막지 않는다. 관리자가 직접 입력해 채울 수 있다.
 - 승인하려면 본문이 있는 청크가 하나 이상 있어야 하고, `GROUP`이 아닌 청크의 본문이 비어 있으면 안 된다.
 
-### 발행 요청 규칙
+### 발행과 색인 Job의 계약
 
-- 게시글 상태(`APPROVED`·`ARCHIVED`), 게시판별 활성 Job 여부를 검증한다.
-- Job 생성은 DB 트랜잭션으로 한다. 같은 idempotency key로 중복 생성하지 않는다.
+| API | 성공 | 오류 |
+|---|---|---|
+| `POST /api/posts/{id}/publish` | `202` + Job | 400 `INVALID_INPUT`, 404 `POST_NOT_FOUND`, 409 `POST_NOT_PUBLISHABLE`, 409 `INDEXING_JOB_IN_PROGRESS` |
+| `GET /api/jobs/{id}` | `200` + Job | 404 `INDEXING_JOB_NOT_FOUND` |
+| `GET /api/posts/{id}/indexing-jobs` | `200` + Job 목록. 없으면 빈 목록 | 404 `POST_NOT_FOUND` |
+| `POST /api/jobs/{id}/retry` | `202` + Job | 404 `INDEXING_JOB_NOT_FOUND`, 409 `INDEXING_JOB_NOT_FAILED`, 409 `INDEXING_JOB_IN_PROGRESS`, 409 `POST_NOT_PUBLISHABLE` |
+
+- `POST_NOT_PUBLISHABLE`: 글이 `APPROVED`나 `ARCHIVED`가 아니다. `INDEXING_JOB_IN_PROGRESS`: 같은 게시판에 진행 중인 Job이 있다.
+- 발행 요청은 헤더 `Idempotency-Key`(1~100자)가 필수다. 없거나 길이가 틀리면 400이다.
+
+```json
+{ "data": { "jobId": 11, "postId": 3, "state": "RUNNING", "attempt": 1, "total": 42, "processed": 8, "error": null } }
+```
+
+- `total`은 본문이 있는 청크 수, `processed`는 ES 저장까지 끝난 청크 수다.
+- `error`는 화면에 그대로 보여줄 한국어 문장이다. 규정 본문은 넣지 않고 청크 제목은 넣을 수 있다. 청크 제목은 50자까지, 5개까지 적고 나머지는 개수로 적는다.
+
+```text
+임베딩 모델의 입력 한도를 넘는 청크가 있습니다: 제12조(경조사 휴가) 외 2개. 글을 복제해 청크를 나눈 뒤 다시 승인하고 발행해주세요.
+```
+
+발행 요청은 한 트랜잭션에서 다음 순서로 처리한다.
+
+1. 게시판 행을 잠근다.
+2. 같은 글과 같은 키의 Job이 있으면 상태와 관계없이 그 Job을 돌려준다. 발행이 끝난 뒤 같은 요청이 다시 와도 409가 아니다.
+3. 글 상태를 검사하고, 같은 게시판의 진행 중 Job을 검사한다.
+4. Job을 만든다.
+
+재시도도 게시판 행을 잠그고 3의 검사를 한다.
 
 ## 3. 내부 계약 (HTTP API 아님)
 

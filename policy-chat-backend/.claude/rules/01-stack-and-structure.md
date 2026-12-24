@@ -36,6 +36,7 @@ cashnest에서 함께 동작한 조합에서 시작했다. 이 조합의 빌드�
 | Elasticsearch 서버 / Nori | 9.5.6 (`docker/elasticsearch/Dockerfile`) |
 | Elastic Java Client | 9.5.6 (Spring Boot 4.2.0이 관리) |
 | PDFBox / Tabula-java | 2.0.37 / 1.0.5 |
+| testcontainers-postgresql / testcontainers-elasticsearch | 2.0.5 (Spring Boot 4.2.0이 관리) |
 
 - Spring Boot를 올리면 Elastic Java Client 버전이 바뀐다. ES 이미지도 같은 버전으로 맞춘다.
 - PDFBox는 2.x에 고정한다. Tabula-java 1.0.5가 2.x에 의존한다.

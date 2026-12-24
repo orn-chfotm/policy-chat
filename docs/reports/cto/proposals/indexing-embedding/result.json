@@ -1,0 +1,5 @@
+{
+  "status": "applied",
+  "at": "2026-12-24T02:56:23.209Z",
+  "report": "[\"a81d3804325a8bba6\",\"indexing\",[\"indexing-embedding\",\"indexing-es-index\",\"indexing-job-contract\"],[\"docs/project/ai/ollama/01-models.md\",\"docs/project/backend/01-api-contract.md\",\"docs/project/backend/03-indexing-and-publication.md\",\"docs/project/database/elasticsearch/01-index.md\",\"docs/project/database/postgresql/01-data-model.md\",\"docs/project/frontend/01-admin.md\",\"docs/project/infra/docker/01-deployment.md\",\"docs/project/overview/03-decisions.md\",\"policy-chat-backend/.claude/rules/01-stack-and-structure.md\",\"policy-chat-backend/.claude/rules/integration/01-external-port.md\",\"policy-chat-backend/.claude/rules/test/01-test.md\"]]"
+}

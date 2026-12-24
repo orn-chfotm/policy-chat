@@ -7,35 +7,71 @@
 - 공통 인덱스 `regulations-v1` 하나에 검색 가능한 청크를 저장한다. 게시판마다 인덱스를 따로 만들지 않는다.
 - 문서 `_id`는 `postId:chunkId`다. 승인 이후 내용이 불변이므로 재시도할 때 같은 ID로 upsert한다.
 - BGE 모델 profile은 전체 게시판에서 고정한다. 모델을 교체하면 모든 활성 글을 별도 인덱스로 재임베딩·검증한 뒤 검색 인덱스를 전환한다.
+- 색인 Worker가 Job을 시작할 때 인덱스가 없으면 만든다. 있으면 `_meta.modelProfile`을 확인하고 [모델 profile](../../ai/ollama/01-models.md)과 다르면 발행을 실패시킨다. ES가 꺼져 있어도 backend는 시작된다.
 
 ## 2. 필드
 
 | 필드 | 타입 / 의미 |
 |---|---|
 | `boardId`, `postId`, `chunkId` | keyword. 전역 고유 postId/청크 ID와 게시판 소속 |
-| `parentId`, `categoryPath`, `type` | keyword / text multi-field. 상위 경로·그룹·공통·예외 구분 |
-| `title`, `content`, `breadcrumbText` | text, Nori. 절/조항명·본문·상위 분류 검색 |
-| `clauseNo`, `fileId`, `sourceAnchor` | keyword / 출처 metadata. 직접 입력은 원본 페이지 대신 직접 입력으로 표시 |
+| `parentId`, `type` | keyword. 상위 청크, 공통·예외 등 유형 구분 |
+| `categoryPath` | keyword. 상위 청크 제목의 배열(위에서 아래로). 필터용이며 검색은 `breadcrumbText`가 맡는다 |
+| `title`, `content` | text, Nori. 절/조항명·본문 검색 |
+| `breadcrumbText` | text, Nori. `게시판 > 상위 분류 > ...` 한 줄 |
+| `clauseNo` | keyword. 조항 번호 |
+| `fileId` | keyword. 출처 PDF의 파일 id 배열. 직접 입력만 있으면 비운다 |
+| `sourceAnchor` | 출처 목록. 저장만 하고 검색하지 않는다 |
+| `relations` | 연관 청크 목록. 저장만 한다. 문맥 확장을 ES와 PostgreSQL 중 어디서 조회할지는 미결이다(Q-16) |
 | `effectiveFrom`, `effectiveTo` | date, 옵션. 종료일은 exclusive, 미지정 허용 |
 | `embedding` | dense_vector(1024), cosine. BGE-M3 API의 실제 차원과 고정 모델 profile 검증 |
 
-## 3. Mapping 발췌
+```json
+{
+  "sourceAnchor": [
+    { "sourceKind": "PDF", "fileId": "7", "pageStart": 12, "pageEnd": 13 },
+    { "sourceKind": "MANUAL" }
+  ],
+  "relations": [{ "targetChunkId": "31", "relationType": "EXCEPTION" }]
+}
+```
 
-기술서의 필수 필드 발췌이며 완성본이 아니다. 실제 migration에는 `categoryPath`, `sourceAnchor`, 관계 metadata, indexing 설정을 추가한다. 2절의 `type`, `fileId`도 이 발췌에 없다.
+## 3. 인덱스 구성
 
 ```http
 PUT regulations-v1
-{ "mappings": { "properties": {
-    "boardId":{"type":"keyword"}, "postId":{"type":"keyword"},
-    "chunkId":{"type":"keyword"}, "parentId":{"type":"keyword"},
-    "clauseNo":{"type":"keyword"}, "title":{"type":"text","analyzer":"nori"},
-    "content":{"type":"text","analyzer":"nori"},
-    "breadcrumbText":{"type":"text","analyzer":"nori"},
-    "effectiveFrom":{"type":"date"}, "effectiveTo":{"type":"date"},
-    "embedding":{"type":"dense_vector","dims":1024,
-      "index":true,"similarity":"cosine"}
-} } }
+{
+  "settings": { "number_of_shards": 1, "number_of_replicas": 0 },
+  "mappings": {
+    "dynamic": "strict",
+    "_meta": { "modelProfile": "<모델 profile>" },
+    "properties": {
+      "boardId": { "type": "keyword" },
+      "postId": { "type": "keyword" },
+      "chunkId": { "type": "keyword" },
+      "parentId": { "type": "keyword" },
+      "type": { "type": "keyword" },
+      "categoryPath": { "type": "keyword" },
+      "title": { "type": "text", "analyzer": "nori" },
+      "content": { "type": "text", "analyzer": "nori" },
+      "breadcrumbText": { "type": "text", "analyzer": "nori" },
+      "clauseNo": { "type": "keyword" },
+      "fileId": { "type": "keyword" },
+      "sourceAnchor": { "type": "object", "enabled": false },
+      "relations": { "type": "object", "enabled": false },
+      "effectiveFrom": { "type": "date", "format": "strict_date" },
+      "effectiveTo": { "type": "date", "format": "strict_date" },
+      "embedding": {
+        "type": "dense_vector", "dims": 1024, "index": true, "similarity": "cosine",
+        "index_options": { "type": "hnsw", "m": 16, "ef_construction": 100 }
+      }
+    }
+  }
+}
 ```
+
+- `dynamic: strict`라 정하지 않은 필드가 들어오면 오류가 난다.
+- 서버가 한 대라 복제본(replica)은 0개다.
+- 벡터 인덱스는 압축하지 않는 `hnsw`로 고정한다. 적지 않으면 ES 버전과 라이선스에 따라 종류가 달라진다.
 
 ## 4. 사용할 기능 (Basic)
 

@@ -30,5 +30,6 @@
 | D-24 | ES에는 발행 중인 글의 청크만 둔다. 마지막 규정이 기준이므로 이전 규정은 ES에 두지 않는다 | 전환 후 이전 글의 ES 문서 삭제(§14). 같은 방향 | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |
 | D-25 | 승인 요청에도 `updatedAt`을 받아, 화면을 연 뒤 바뀐 글이면 409로 거부한다 | 동시 편집 검사는 청크 저장에만 있음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
 | D-26 | 임베딩 모델의 입력 한도를 넘는 청크는 자르거나 나누지 않고 발행을 실패시킨다. 어느 청크인지 알린다 | 처리 방식 없음 | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |
-| D-27 | 색인 Job의 실행 값은 제안값으로 시작하고 실측한 뒤 설정으로 조정한다 | 값 없음(§15) | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) 6절 |
+| D-27 | 색인 Job의 실행 값은 제안값으로 시작하고 실측한 뒤 설정으로 조정한다. 임베딩 제한 시간은 실측 뒤 5분으로 조정했다 | 값 없음(§15) | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) 6절 |
 | D-28 | 승인과 발행은 버튼을 나눈다. 승인하면 같은 자리의 버튼이 발행으로 바뀌고 진행률과 오류도 그 자리에 보인다. 시안은 따로 만들지 않는다 | 화면 구성 없음 | [frontend/01-admin](../frontend/01-admin.md) |
+| D-29 | 임베딩 입력 한도는 8,192토큰이다. Ollama 기본값(2,048토큰) 대신 모델의 원래 한도를 쓴다 | 값 없음 | [ai/ollama/01-models](../ai/ollama/01-models.md) 3절 |

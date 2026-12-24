@@ -35,7 +35,9 @@
 
 ## 3. 연동
 
-- 발행 상태는 `GET /api/jobs/{id}`를 2.5초 간격에서 시작해 폴링한다.
+- 발행 상태는 `GET /api/jobs/{id}`를 2.5초 간격에서 시작해 폴링한다. `SUCCESS`나 `FAILED`면 멈춘다.
+- 화면을 열거나 새로고침하면 `GET /api/posts/{id}/indexing-jobs`의 첫 번째 Job으로 진행·실패 상태를 보여준다.
+- 발행 버튼을 누를 때마다 새 `Idempotency-Key`를 만든다. 응답을 받지 못해 다시 보낼 때는 같은 키를 쓴다.
 - 동시 편집 충돌은 서버가 감지한다([database/postgresql/01-data-model](../database/postgresql/01-data-model.md) 3절).
 - 로그인과 사용자 식별은 현재 없다. 추후 사용자 식별이나 관리자 로그인 페이지가 필요할 수 있다.
 - 브라우저는 backend의 `/api/**`만 호출한다. API 형식은 [backend/01-api-contract](../backend/01-api-contract.md)를 따른다.

@@ -1,8 +1,8 @@
 # 관리자 웹
 
-> 근거: 기술서 v6.0 §04, §09, §15, §23, §29 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-03, D-06, D-09 · 구현 규칙: [policy-chat-admin-frontend 문서](../../../policy-chat-admin-frontend/CLAUDE.md)
+> 근거: 기술서 v6.0 §04, §09, §15, §23, §29 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-03, D-06, D-09, D-20~D-22 · 구현 규칙: [policy-chat-admin-frontend 문서](../../../policy-chat-admin-frontend/CLAUDE.md)
 
-화면 목록과 레이아웃은 기술서에 없다. 여기에는 기능과 연동 방식만 적는다.
+화면 구성은 기술서에 없어 사용자가 전달한 이미지를 따른다(D-20).
 
 ## 1. 기능
 
@@ -16,7 +16,24 @@
 | 승인 | 내용 동결 |
 | 발행 | 승인된 글이나 과거 글을 골라 ES에 반영. 진행률(total/processed), 단계·오류·재시도 표시 |
 
-## 2. 연동
+## 2. 화면
+
+| 주소 | 화면 |
+|---|---|
+| `/boards` | 문서 관리. 게시판 목록, 추가, 사용 여부 변경 |
+| `/boards/{boardId}` | 게시글 목록, 추가, 복제 |
+| `/reviews` | 에디터 검수. 모든 게시판의 DRAFT 목록 |
+| `/posts/{postId}` | 편집 화면. 왼쪽은 파일과 원본 PDF, 오른쪽은 청크 카드 |
+
+### 편집 화면의 저장
+
+- 한 번에 청크 하나를 고친다. 고친 채 포커스가 카드 밖으로 나가면 저장할지 묻는다. 취소하면 고치기 전으로 되돌린다(D-22).
+- 원본 PDF를 보거나 검색하는 동안과 다른 창으로 옮긴 때에는 묻지 않는다.
+- 옮기기, 나누기, 합치기, 삭제는 바로 저장한다. 합치기와 삭제는 먼저 확인을 받는다.
+- 청크를 삭제하면 하위 청크는 한 단계 위로 올린다.
+- 저장하지 않은 수정이 있거나 추출 중이면 승인할 수 없다.
+
+## 3. 연동
 
 - 발행 상태는 `GET /api/jobs/{id}`를 2.5초 간격에서 시작해 폴링한다.
 - 동시 편집 충돌은 서버가 감지한다([database/postgresql/01-data-model](../database/postgresql/01-data-model.md) 3절).

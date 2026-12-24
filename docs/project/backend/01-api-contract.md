@@ -17,13 +17,17 @@
 |---|---|
 | `POST /api/boards` | 게시판 생성 **(추가)** |
 | `GET /api/boards` | 게시판 목록 + `activePostId` **(추가)** |
+| `PATCH /api/boards/{id}` | 게시판 상태 변경. 게시글과 검색에는 영향 없음 **(추가)** |
 | `POST /api/boards/{id}/posts` | 빈 DRAFT 게시글 등록 |
 | `GET /api/boards/{id}/posts` | 과거 글 목록 + `activePostId`, 작성/승인/발행자·상태 |
 | `GET /api/posts/{id}` | 게시글 단건과 파일 목록 **(추가)** |
+| `PATCH /api/posts/{id}` | DRAFT 제목 수정. 동시편집 검사 **(추가)** |
 | `GET /api/posts/{id}/chunks` | 관리자용 청크 트리, 출처, 관계 **(추가)** |
 | `POST /api/posts/{id}/copy` | 같은 게시판의 원본 글 전체 복제. 새 postId와 청크 ID 반환 |
 | `POST /api/posts/{id}/files` | PDF 업로드(multipart `files`, 여러 개) 및 파싱 job. `202`. 파일당 20MB·300페이지, 게시글당 10개 |
 | `GET /api/posts/{id}/parse-jobs` | 파일별 파싱 상태와 오류 **(추가)** |
+| `POST /api/posts/{postId}/parse-jobs/{jobId}/retry` | `FAILED` 파싱 Job 재시도. `202` **(추가)** |
+| `DELETE /api/posts/{postId}/files/{fileId}` | DRAFT의 파일과 파싱 Job 삭제. `204` **(추가)** |
 | `GET /api/posts/{postId}/files/{fileId}` | 파일 원본. 게시글 소속·권한 재검증 |
 | `PUT /api/posts/{id}/chunks` | DRAFT 계층 편집·직접 입력·청크 관계. 순환·소속·동시편집 검사 |
 | `POST /api/posts/{id}/approve` | 검수 완료 및 내용 동결. 파싱 작업 완료와 유효성 검사 필수 |
@@ -41,6 +45,8 @@
 - 청크 저장은 트리 전체를 보낸다. 요청에 없는 청크와 연결은 삭제한다. 순서는 목록 순서를 따른다.
 - 청크는 `key`로 가리킨다(`parentKey`, `sourceKey`, `targetKey`). 새 청크는 `id`가 없어도 부모나 연관 대상이 될 수 있다.
 - 조회에서 받은 `updatedAt`을 그대로 보낸다. 그 사이 다른 저장이나 텍스트 추출로 글이 바뀌었으면 409 `POST_EDIT_CONFLICT`다.
+- 제목 수정도 `updatedAt`을 검사한다. 열어 둔 편집기는 응답의 새 `updatedAt`으로 이어서 저장한다.
+- 파일은 그 파일을 출처로 쓰는 청크가 있거나 추출이 끝나지 않았으면 지울 수 없다. 복제한 글이 같은 원본을 쓰면 저장된 원본은 남긴다.
 - 승인과 복제는 대기·진행 중인 추출 작업이 있으면 409다. 실패한 작업은 막지 않는다. 관리자가 직접 입력해 채울 수 있다.
 - 승인하려면 본문이 있는 청크가 하나 이상 있어야 하고, `GROUP`이 아닌 청크의 본문이 비어 있으면 안 된다.
 

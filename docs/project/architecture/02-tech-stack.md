@@ -9,7 +9,7 @@
 - Spring Boot 3.5.x의 OSS 지원이 종료(2026.06)되어 **Boot 4.2.x + Spring AI 2.1.x의 호환 GA 릴리스를 우선 검증**한다. Java 21은 Temurin을 쓴다.
 - ES와 Elastic Java Client는 호환 버전으로, Nori 플러그인은 ES와 같은 버전으로 맞춘다.
 - 이미지 digest, 모델 tag/digest, tokenizer, parser, prompt 버전을 고정하고 오프라인으로 반입한다.
-- 시작 버전은 cashnest에서 함께 동작한 조합을 쓴다: [policy-chat-backend](../../../policy-chat-backend/.claude/rules/01-stack-and-structure.md), [policy-chat-admin-frontend](../../../policy-chat-admin-frontend/.claude/rules/01-stack-and-structure.md). Elasticsearch는 9.5.6이다. PDF 추출은 PDFBox 2.0.37과 Tabula-java 1.0.5를 쓴다. Tabula가 PDFBox 2.x에 의존해 3.x로 올릴 수 없다. FE의 남은 버전은 미정이다([overview/02-open-questions](../overview/02-open-questions.md) Q-05).
+- 시작 버전은 cashnest에서 함께 동작한 조합을 쓴다: [policy-chat-backend](../../../policy-chat-backend/.claude/rules/01-stack-and-structure.md), [policy-chat-admin-frontend](../../../policy-chat-admin-frontend/.claude/rules/01-stack-and-structure.md). Elasticsearch는 9.5.6이다. PDF 추출은 PDFBox 2.0.37과 Tabula-java 1.0.5를 쓴다. Tabula가 PDFBox 2.x에 의존해 3.x로 올릴 수 없다.
 
 ## 2. 검색 엔진 선정
 

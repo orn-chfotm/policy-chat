@@ -8,22 +8,15 @@
 |---|---|---|---|
 | Q-01 | 로컬 `qwen3.5:4b`의 `num_ctx` 등 실행 값은? | 기술서 값(`num_ctx` 8192, `num_predict` 400, `temperature` 0.1)은 운영 예시다 | [ai/ollama/01-models](../ai/ollama/01-models.md) |
 
-## 2. 프로젝트 구성·기술
-
-| ID | 질문 | 배경 | 반영 문서 |
-|---|---|---|---|
-| Q-05 | TanStack Query, dnd-kit, PDF.js의 버전은? | FE 프로젝트를 만들 때 정한다 | [architecture/02-tech-stack](../architecture/02-tech-stack.md) |
-
-## 3. API·동작
+## 2. API·동작
 
 | ID | 질문 | 배경 | 반영 문서 |
 |---|---|---|---|
 | Q-10 | 명확화 질문을 반환할 때의 `status` 값은? | `ANSWERED`, `NO_EVIDENCE`, `CONFLICT`만 나온다 | [backend/01-api-contract](../backend/01-api-contract.md), [ai/rag/01-query](../ai/rag/01-query.md) |
 | Q-16 | 문맥 확장 청크는 ES와 PostgreSQL 중 어디에서 조회하는가? | "제한 조회", "ID 직접 get 우회 금지"만 있다 | [backend/01-api-contract](../backend/01-api-contract.md), [ai/rag/01-query](../ai/rag/01-query.md) |
 | Q-20 | ES에는 발행 중인 글의 청크만 두는가, 과거 글의 청크도 두고 `active_post_id`로 거르는가? | D-13은 ES에 올라간 청크를 기준으로 답한다고 정했다. 기존 설계는 발행 전환 중 두 글이 함께 있을 수 있어 `active_post_id` 필터로 거른다. ES 연결 전에 정한다 | [ai/rag/01-query](../ai/rag/01-query.md), [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |
-| Q-21 | 게시글 제목 수정, 올린 파일 삭제, 추출 재시도, 게시판 상태 변경 API를 추가하는가? | API 표에 없다. 복제한 글은 제목이 원본과 같고, 추출에 실패한 파일은 목록에 남아 파일 수 제한에 포함된다 | [backend/01-api-contract](../backend/01-api-contract.md) |
 
-## 4. 수치
+## 3. 수치
 
 | ID | 질문 | 배경 | 반영 문서 |
 |---|---|---|---|

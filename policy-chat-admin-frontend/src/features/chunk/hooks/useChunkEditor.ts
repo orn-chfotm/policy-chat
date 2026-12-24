@@ -284,6 +284,9 @@ export function useChunkEditor(postId: number, serverTree: ChunkTree, isReadOnly
         router.refresh();
       },
 
+      /** 저장이 아닌 요청이 동시 편집으로 거절되면 부른다. 충돌 안내만 켜고 고치던 내용은 그대로 둔다. */
+      showConflict: () => update({ hasConflict: true }),
+
       /** 고치던 내용을 버리고 서버의 내용을 다시 받는다. */
       reload: () => {
         update({ draft: null, errors: {}, hasConflict: false });

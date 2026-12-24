@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
+const { projectRoot, loadConfig, ensureIgnored } = require("./project");
 
 const STATUS_LABEL = { success: "✅ 성공", failure: "❌ 실패", blocked: "⏸ 보류" };
 const UNKNOWN_LABEL = "❓ 판정 불가";
@@ -13,12 +14,6 @@ const TASK = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const hasText = (v) => typeof v === "string" && v.trim() !== "";
 const cell = (v) => String(v ?? "").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
-
-// worktree 안에서 실행돼도 로그·산출물은 메인 저장소 기준으로 다룬다
-function projectRoot(input) {
-  const dir = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
-  return path.resolve(dir.replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/i, ""));
-}
 
 function git(ctx, args) {
   try {
@@ -101,13 +96,14 @@ function readReport(input) {
   return scan.handback !== null ? scan.handback : scan.text;
 }
 
-// 변경 파일에 BE·관리자 FE 코드가 없을 때만 test를 na로 둘 수 있다. 변경 목록을 모르면 허용하지 않는다
-function validateTest(block, files) {
+// 변경 파일에 테스트가 필수인 폴더의 코드가 없을 때만 test를 na로 둘 수 있다. 변경 목록을 모르면 허용하지 않는다
+function validateTest(block, ctx, files) {
+  const { testRequiredDirs } = loadConfig(ctx.root);
   if (block.status !== "success") return [];
   const result = checkResult(block, "test");
   if (result === "pass") return [];
-  if (result === "na" && files && !files.some((f) => f.startsWith("policy-chat-backend/") || f.startsWith("policy-chat-admin-frontend/"))) return [];
-  return ["success라면 test 항목이 pass여야 한다 (na는 git 변경 파일에 policy-chat-backend/와 policy-chat-admin-frontend/가 모두 없을 때만 허용)"];
+  if (result === "na" && files && !files.some((f) => testRequiredDirs.some((d) => f.startsWith(`${d}/`)))) return [];
+  return [`success라면 test 항목이 pass여야 한다 (na는 git 변경 파일에 ${testRequiredDirs.join(", ")} 폴더가 모두 없을 때만 허용)`];
 }
 
 // 목록을 구할 수 없거나 비어 있으면 null
@@ -154,6 +150,7 @@ function appendLog(ctx, step, body) {
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const rel = `docs/reports/steps/${step}/${date}.md`;
   const file = path.join(ctx.root, rel);
+  ensureIgnored(path.join(ctx.root, "docs/reports/steps"));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
   fs.appendFileSync(file, body.replace("{time}", time) + "\n\n");
@@ -181,6 +178,7 @@ function renderEntry(ctx, label, block, errors, sections) {
   return out.join("\n\n");
 }
 
+// worktree 안에서 실행돼도 로그·산출물은 메인 작업 폴더 기준으로 다룬다
 // config: { step, checks, successRequires?, validate?(block, ctx) -> string[], feedback?(block, ctx) -> { errors?, sections?, label?, notice? } }
 function handle(config, input) {
   const ctx = { input, root: projectRoot(input) };
@@ -210,7 +208,7 @@ function handle(config, input) {
       reason:
         `[${config.step} step hook] 결과 보고를 보완하라. 필요한 작업을 마친 뒤 최종 응답 전체를 다시 작성하고 끝에 step-result 블록을 붙인다.\n` +
         errors.map((e) => `- ${e}`).join("\n") +
-        `\n필수 checks id: ${config.checks.join(", ")}\n형식: docs/ai-process/03-step-feedback.md`,
+        `\n필수 checks id: ${config.checks.join(", ")}\n형식: .claude/docs/ai-process/03-step-feedback.md`,
     };
   }
 

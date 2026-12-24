@@ -3,6 +3,7 @@
 // prompt에 `design: <topic>[, <topic>]` 또는 `design: none` 줄이 있으면 표기한 시안만 검사하고, 없으면 전체를 검사한다.
 const fs = require("fs");
 const path = require("path");
+const { projectRoot } = require("./lib/project");
 
 const GATED = ["pl", "pa"];
 
@@ -75,8 +76,7 @@ process.stdin.on("end", () => {
     process.exit(0);
   }
   if (!GATED.includes(input.tool_input?.subagent_type)) process.exit(0);
-  const dir = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
-  const root = dir.replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/i, "");
+  const root = projectRoot(input);
   let problems;
   try {
     const designRoot = path.join(root, "docs/artifacts/design");

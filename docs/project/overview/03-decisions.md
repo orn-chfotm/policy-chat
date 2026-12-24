@@ -23,7 +23,7 @@
 | D-17 | 업로드 제한은 파일당 20MB·300페이지, 게시글당 10개다 | 값 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
 | D-18 | 연관 청크(`chunk_relations`)는 드래그가 아니라 버튼으로 대상과 종류(공통/예외/참조)를 골라 연결한다 | 조작 방식 없음(§09) | [frontend/01-admin](../frontend/01-admin.md) |
 | D-19 | PDF 해석은 파일마다 메모리·시간 제한을 둔 별도 Java 프로세스에서 한다 | "parser 격리"만 기재(§28) | [quality/01-security](../quality/01-security.md) |
-| D-20 | 관리자 편집 화면은 사용자가 전달한 [이미지](../../../.claude/docs/design/want_editor_degin.png)를 따른다. 왼쪽 메뉴, 가운데 원본 PDF, 오른쪽 청크 카드다. 메뉴는 동작하는 문서 관리와 에디터 검수만 두고, 주 버튼은 ES 연결 전까지 승인이다. 계층과 연관 연결은 카드 안에서 한다 | 화면 구성 없음 | [frontend/01-admin](../frontend/01-admin.md) |
+| D-20 | 관리자 편집 화면은 사용자가 전달한 [이미지](../../../docs/reference/design/want_editor_degin.png)를 따른다. 왼쪽 메뉴, 가운데 원본 PDF, 오른쪽 청크 카드다. 메뉴는 동작하는 문서 관리와 에디터 검수만 두고, 주 버튼은 ES 연결 전까지 승인이다. 계층과 연관 연결은 카드 안에서 한다 | 화면 구성 없음 | [frontend/01-admin](../frontend/01-admin.md) |
 | D-21 | 청크별 검수 상태와 완료율은 두지 않는다. 청크는 각각 고치고 승인은 게시글 전체에 한다 | 검수 상태 없음(§11). 같은 방향 | [frontend/01-admin](../frontend/01-admin.md) |
 | D-22 | 청크를 고친 뒤 포커스가 나가면 저장할지 묻고, 취소하면 고치기 전으로 되돌린다 | 없음 | [frontend/01-admin](../frontend/01-admin.md) |
 | D-23 | 게시글 제목 수정, 파일 삭제, 추출 재시도, 게시판 상태 변경 API를 추가한다 | API 표에 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |

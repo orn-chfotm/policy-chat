@@ -14,13 +14,13 @@ const TEXT_FIELDS = ["title", "reason", "evidence", "change", "recommendation", 
 // Windows는 대소문자를 구분하지 않으므로 경로 패턴은 모두 대소문자 무시
 const PROTECTED = [
   /^docs\/project\//i,
-  /^docs\/ai-process\//i,
+  /^docs\/reference\//i,
   /^docs\/ai-feedback\//i,
   /^docs\/README\.md$/i,
-  /^CLAUDE\.md$/i,
-  /^policy-chat-(backend|admin-frontend|user-frontend)\/\.claude\//i,
-  /^policy-chat-(backend|admin-frontend|user-frontend)\/CLAUDE\.md$/i,
-  /^\.claude\/(?!worktrees\/)/i,
+  /^harness\.config\.json$/i,
+  // 루트와 각 코드 폴더
+  /(^|\/)CLAUDE\.md$/i,
+  /(^|\/)\.claude\//i,
 ];
 
 const isProtected = (p) => PROTECTED.some((re) => re.test(p));

@@ -29,11 +29,14 @@ public final class DraftChunker {
     private static final String CONJUNCTION = "\\s*(?:및|또는|내지)(?=\\s|$|제\\s*\\d)";
     /** 괄호에 붙은 나열 부호. */
     private static final String LIST_MARK = "[,，·ㆍ]";
-    /** 괄호에 붙은 항·호 번호. 붙은 "제N조"는 "제4조를 준용한다" 같은 본문일 수 있어 넣지 않는다. */
-    private static final String PARAGRAPH_NO = "제\\s*\\d+\\s*[항호]";
-    /** 제목 괄호 뒤가 이렇게 시작하면 앞 조의 본문이 줄바꿈된 인용이다. */
-    private static final Pattern CITATION =
-            Pattern.compile(String.join("|", PARTICLE, CONJUNCTION, LIST_MARK, PARAGRAPH_NO));
+    /**
+     * 괄호에 붙은 항·호 번호. "제1항 사원은"처럼 본문이 이어질 수 있어 번호만으로는 인용이 아니고, 뒤에 조사나 나열이
+     * 와야 한다. 붙여 쓴 "제1항제2호"는 한 묶음이다. 붙은 "제N조"는 "제4조를 준용한다" 같은 본문일 수 있어 넣지 않는다.
+     */
+    private static final String PARAGRAPH_NO = "(?:제\\s*\\d+\\s*[항호])+";
+    /** 제목 괄호 뒤가 이렇게 시작하면 앞 조의 본문이 줄바꿈된 인용이다. 항·호 번호는 있어도 되고 없어도 된다. */
+    private static final Pattern CITATION = Pattern.compile(
+            "(?:" + PARAGRAPH_NO + ")?(?:" + String.join("|", PARTICLE, CONJUNCTION, LIST_MARK) + ")");
     private static final Pattern CHAPTER = Pattern.compile("^제\\s*\\d+\\s*장(?:\\s.{0,50})?$");
     private static final Pattern SECTION = Pattern.compile("^제\\s*\\d+\\s*절(?:\\s.{0,50})?$");
     private static final Pattern ADDENDUM = Pattern.compile("^부\\s*칙(?:\\s*[(\\[<].*)?$");

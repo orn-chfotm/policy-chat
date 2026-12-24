@@ -16,9 +16,24 @@ import java.util.regex.Pattern;
 public final class DraftChunker {
 
     private static final int MAX_TITLE_LENGTH = 200;
-    /** 본문에서 다른 조를 인용한 줄과 구별하려고 "제N조(제목)"이나 "제N조"만 있는 줄을 조의 시작으로 본다. */
+    /**
+     * 본문에서 다른 조를 인용한 줄과 구별하려고 "제N조(제목)"이나 "제N조"만 있는 줄을 조의 시작으로 본다. 마지막 그룹은
+     * 제목 괄호 뒤의 글이다.
+     */
     private static final Pattern CLAUSE =
-            Pattern.compile("^제\\s*(\\d+)\\s*조(?:\\s*의\\s*(\\d+))?\\s*(?:[(\\[【]([^)\\]】]+)[)\\]】].*)?$");
+            Pattern.compile("^제\\s*(\\d+)\\s*조(?:\\s*의\\s*(\\d+))?\\s*(?:[(\\[【]([^)\\]】]*)[)\\]】](.*))?$");
+    /** 괄호에 붙은 조사. 뒤가 공백이나 줄 끝일 때만 조사로 본다. "이"는 "이 규정은"으로 시작하는 본문이 흔해 넣지 않는다. */
+    private static final String PARTICLE = "(?:에서의|에서는|에서도|에서|에게|에는|에도|에만|에의|에|의|을|를|은|는"
+            + "|과의|와의|과는|와는|과|와|으로|로|부터|까지)(?=\\s|$)";
+    /** 다른 조와 나란히 적는 말. */
+    private static final String CONJUNCTION = "\\s*(?:및|또는|내지)(?=\\s|$|제\\s*\\d)";
+    /** 괄호에 붙은 나열 부호. */
+    private static final String LIST_MARK = "[,，·ㆍ]";
+    /** 괄호에 붙은 항·호 번호. 붙은 "제N조"는 "제4조를 준용한다" 같은 본문일 수 있어 넣지 않는다. */
+    private static final String PARAGRAPH_NO = "제\\s*\\d+\\s*[항호]";
+    /** 제목 괄호 뒤가 이렇게 시작하면 앞 조의 본문이 줄바꿈된 인용이다. */
+    private static final Pattern CITATION =
+            Pattern.compile(String.join("|", PARTICLE, CONJUNCTION, LIST_MARK, PARAGRAPH_NO));
     private static final Pattern CHAPTER = Pattern.compile("^제\\s*\\d+\\s*장(?:\\s.{0,50})?$");
     private static final Pattern SECTION = Pattern.compile("^제\\s*\\d+\\s*절(?:\\s.{0,50})?$");
     private static final Pattern ADDENDUM = Pattern.compile("^부\\s*칙(?:\\s*[(\\[<].*)?$");
@@ -37,7 +52,7 @@ public final class DraftChunker {
     public static List<DraftChunk> chunk(ExtractedPdf pdf) {
         DraftChunker chunker = new DraftChunker();
         boolean hasClause = pdf.pages().stream().flatMap(page -> page.blocks().stream())
-                .anyMatch(block -> !block.table() && CLAUSE.matcher(block.text()).matches());
+                .anyMatch(block -> !block.table() && isClause(CLAUSE.matcher(block.text())));
         for (ExtractedPdf.Page page : pdf.pages()) {
             if (!hasClause) {
                 chunker.current = null;
@@ -64,13 +79,18 @@ public final class DraftChunker {
         }
     }
 
+    private static boolean isClause(Matcher clause) {
+        return clause.matches() && (clause.group(4) == null || !CITATION.matcher(clause.group(4)).lookingAt());
+    }
+
     /** 제목 줄이면 새 청크를 열고 true를 반환한다. */
     private boolean startNew(String line, int page) {
         Matcher clause = CLAUSE.matcher(line);
         Matcher appendix = APPENDIX.matcher(line);
-        if (clause.matches()) {
+        if (isClause(clause)) {
             String clauseNo = "제" + clause.group(1) + "조" + (clause.group(2) == null ? "" : "의" + clause.group(2));
-            String title = clause.group(3) == null ? clauseNo : clause.group(3).strip();
+            // 빈 제목은 저장할 수 없으므로 괄호 안이 비면 조 번호를 쓴다. isBlank는 전각 공백도 공백으로 본다
+            String title = clause.group(3) == null || clause.group(3).isBlank() ? clauseNo : clause.group(3).strip();
             current = open(ChunkType.CONTENT, section(), title, clauseNo, page);
             current.append(line, page);
         } else if (appendix.matches()) {

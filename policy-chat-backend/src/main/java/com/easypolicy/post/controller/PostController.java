@@ -3,6 +3,7 @@ package com.easypolicy.post.controller;
 import com.easypolicy.global.response.FailResponse;
 import com.easypolicy.global.response.SuccessResponse;
 import com.easypolicy.post.domain.StoredFile;
+import com.easypolicy.post.dto.PostApproveRequest;
 import com.easypolicy.post.dto.PostCopyResponse;
 import com.easypolicy.post.dto.PostCreateRequest;
 import com.easypolicy.post.dto.PostDetailResponse;
@@ -118,16 +119,20 @@ public class PostController {
     @Operation(summary = "게시글 승인", description = "검수를 마친 게시글의 내용을 동결한다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "승인 성공"),
+            @ApiResponse(responseCode = "400", description = "`INVALID_INPUT`: 입력값이 올바르지 않다.",
+                    content = @Content(schema = @Schema(implementation = FailResponse.class))),
             @ApiResponse(responseCode = "404", description = "`POST_NOT_FOUND`: 게시글이 없다.",
                     content = @Content(schema = @Schema(implementation = FailResponse.class))),
             @ApiResponse(responseCode = "409", description = "`POST_NOT_DRAFT`: 작성 중인 게시글이 아니다. "
+                    + "`POST_EDIT_CONFLICT`: 조회한 뒤에 글이 바뀌었다. "
                     + "`POST_PARSING_IN_PROGRESS`: 텍스트 추출이 끝나지 않았다. "
                     + "`POST_CONTENT_INCOMPLETE`: 본문이 있는 청크가 없거나 본문이 빈 청크가 있다.",
                     content = @Content(schema = @Schema(implementation = FailResponse.class)))
     })
     @PostMapping("/api/posts/{id}/approve")
-    public SuccessResponse<PostResponse> approve(@Parameter(description = "게시글 id") @PathVariable Long id) {
-        return SuccessResponse.of(postService.approve(id));
+    public SuccessResponse<PostResponse> approve(@Parameter(description = "게시글 id") @PathVariable Long id,
+            @Valid @RequestBody PostApproveRequest request) {
+        return SuccessResponse.of(postService.approve(id, request));
     }
 
     @Operation(summary = "파일 원본", description = "올린 PDF 원본을 내려준다.")

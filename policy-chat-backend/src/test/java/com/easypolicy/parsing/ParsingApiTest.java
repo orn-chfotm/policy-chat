@@ -1,17 +1,20 @@
 package com.easypolicy.parsing;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.easypolicy.ApiTest;
+import com.easypolicy.parsing.service.ParseJobService;
+import com.easypolicy.parsing.service.ParseJobService.ParseTask;
 import com.easypolicy.post.service.PostFileStorage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -31,6 +34,9 @@ class ParsingApiTest extends ApiTest {
 
     @Autowired
     private PostFileStorage postFileStorage;
+
+    @Autowired
+    private ParseJobService parseJobService;
 
     @Test
     void extractsPagesAndTableIntoDraftChunks() throws Exception {
@@ -144,14 +150,19 @@ class ParsingApiTest extends ApiTest {
     @Test
     void doesNotRemoveFileWhileParsingOrAfterApprove() throws Exception {
         long postId = createPost();
-        upload(postId, "%PDF-broken".getBytes());
-        long fileId = readNumber(awaitJobs(postId), "$.data[0].fileId");
-        jdbc.update("update parse_jobs set state = 'RUNNING' where post_id = ?", postId);
-        removeFile(postId, fileId).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("POST_PARSING_IN_PROGRESS"));
-        jdbc.update("update parse_jobs set state = 'FAILED' where post_id = ?", postId);
+        CountDownLatch release = holdExtraction();
+        long fileId;
+        try {
+            fileId = readNumber(upload(postId, "%PDF-broken".getBytes()), "$.data[0].fileId");
+            awaitRunning(postId);
+            removeFile(postId, fileId).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("POST_PARSING_IN_PROGRESS"));
+        } finally {
+            release.countDown();
+        }
+        awaitJobs(postId);
         saveChunks(postId, node("a", null, null, "CONTENT", "본문", ""), "").andExpect(status().isOk());
-        postJson("", "/api/posts/{id}/approve", postId).andExpect(status().isOk());
+        approve(postId).andExpect(status().isOk());
 
         removeFile(postId, fileId).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
@@ -180,24 +191,112 @@ class ParsingApiTest extends ApiTest {
         getJson("/api/posts/{id}/chunks", postId).andExpect(jsonPath("$.data.chunks[0].content").value("Page"));
     }
 
+    @Test
+    void resumesJobLeftRunningByRestart() throws Exception {
+        long postId = createPost();
+        upload(postId, pdf(List.of("Page"), false));
+        long jobId = readNumber(awaitJobs(postId), "$.data[0].jobId");
+        saveChunks(postId, "", "").andExpect(status().isOk());
+
+        // 서버가 추출 중에 멈춘 상태
+        jdbc.update("update parse_jobs set state = 'RUNNING' where job_id = ?", jobId);
+
+        awaitJobs(postId).andExpect(jsonPath("$.data[0].state").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.data[0].attempt").value(2));
+        getJson("/api/posts/{id}/chunks", postId).andExpect(jsonPath("$.data.chunks.length()").value(1));
+    }
+
+    @Test
+    void failsJobInterruptedTooOftenButAllowsOneMoreRetry() throws Exception {
+        long postId = createPost();
+        upload(postId, pdf(List.of("Page"), false));
+        long jobId = readNumber(awaitJobs(postId), "$.data[0].jobId");
+        saveChunks(postId, "", "").andExpect(status().isOk());
+
+        jdbc.update("update parse_jobs set state = 'RUNNING', attempt = 3 where job_id = ?", jobId);
+
+        awaitJobs(postId).andExpect(jsonPath("$.data[0].state").value("FAILED"))
+                .andExpect(jsonPath("$.data[0].attempt").value(3))
+                .andExpect(jsonPath("$.data[0].error").value("처리가 반복해서 중단됐습니다. 잠시 뒤 다시 시도해주세요."));
+        retry(postId, jobId).andExpect(status().isAccepted());
+        awaitJobs(postId).andExpect(jsonPath("$.data[0].state").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.data[0].attempt").value(4));
+    }
+
+    @Test
+    void recoversWhenResultCannotBeSavedOnce() throws Exception {
+        long postId = createPost();
+        // 첫 시도에서는 성공도 실패도 저장하지 못한다
+        rejectJobUpdate(postId, "new.state in ('SUCCEEDED', 'FAILED') and old.attempt = 1");
+        try {
+            upload(postId, pdf(List.of("Page"), false));
+            awaitJobs(postId).andExpect(jsonPath("$.data[0].state").value("SUCCEEDED"))
+                    .andExpect(jsonPath("$.data[0].attempt").value(2));
+            getJson("/api/posts/{id}/chunks", postId).andExpect(jsonPath("$.data.chunks.length()").value(1));
+        } finally {
+            allowJobUpdate();
+        }
+    }
+
+    @Test
+    void stopsRetryingWhenResultCanNeverBeSaved() throws Exception {
+        long postId = createPost();
+        // 성공과 작업 처리의 실패 기록은 늘 저장하지 못하고, 중단 복구의 기록만 저장한다
+        rejectJobUpdate(postId, "new.state = 'SUCCEEDED' or new.error like '처리 중 오류%'");
+        try {
+            upload(postId, pdf(List.of("Page"), false));
+            awaitJobs(postId).andExpect(jsonPath("$.data[0].state").value("FAILED"))
+                    .andExpect(jsonPath("$.data[0].attempt").value(3));
+            getJson("/api/posts/{id}/chunks", postId).andExpect(jsonPath("$.data.chunks").isEmpty());
+        } finally {
+            allowJobUpdate();
+        }
+    }
+
+    @Test
+    void failsJobWithoutRetryOnError() throws Exception {
+        long postId = createPost();
+        doThrow(new StackOverflowError()).when(pdfExtractProcess).extract(any());
+
+        upload(postId, pdf(List.of("Page"), false));
+
+        awaitJobs(postId).andExpect(jsonPath("$.data[0].state").value("FAILED"))
+                .andExpect(jsonPath("$.data[0].attempt").value(1))
+                .andExpect(jsonPath("$.data[0].error").value("처리 중 오류가 발생했습니다. 파일을 다시 올려주세요."));
+    }
+
+    @Test
+    void doesNotOverwriteSucceededJobWithFailure() throws Exception {
+        long postId = createPost();
+        upload(postId, pdf(List.of("Page"), false));
+        ResultActions jobs = awaitJobs(postId);
+        long jobId = readNumber(jobs, "$.data[0].jobId");
+
+        // 저장은 됐는데 응답만 끊기면 작업 처리가 실패를 기록하려 한다
+        parseJobService.fail(new ParseTask(jobId, postId, readNumber(jobs, "$.data[0].fileId"), "key"), "실패");
+
+        getJson("/api/posts/{id}/parse-jobs", postId).andExpect(jsonPath("$.data[0].state").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.data[0].error").isEmpty());
+    }
+
+    /** 이 게시글의 작업 갱신 중 조건에 맞는 것을 DB에서 거부한다. */
+    private void rejectJobUpdate(long postId, String condition) {
+        jdbc.execute("create function reject_job_update() returns trigger language plpgsql as "
+                + "$$ begin raise exception 'rejected'; end $$");
+        jdbc.execute("create trigger reject_job_update before update on parse_jobs for each row when (new.post_id = "
+                + postId + " and (" + condition + ")) execute function reject_job_update()");
+    }
+
+    private void allowJobUpdate() {
+        jdbc.execute("drop function reject_job_update() cascade");
+    }
+
     private ResultActions removeFile(long postId, long fileId) throws Exception {
         return deletePath("/api/posts/{postId}/files/{fileId}", postId, fileId);
     }
 
     private ResultActions retry(long postId, long jobId) throws Exception {
         return postJson("", "/api/posts/{postId}/parse-jobs/{jobId}/retry", postId, jobId);
-    }
-
-    private ResultActions awaitJobs(long postId) {
-        await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofMillis(200)).untilAsserted(() -> {
-            List<String> states = read(getJson("/api/posts/{id}/parse-jobs", postId), "$.data[*].state");
-            assertThat(states).isNotEmpty().doesNotContain("PENDING", "RUNNING");
-        });
-        try {
-            return getJson("/api/posts/{id}/parse-jobs", postId);
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private static byte[] encrypted() throws IOException {

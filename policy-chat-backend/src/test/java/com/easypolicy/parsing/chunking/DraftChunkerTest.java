@@ -11,6 +11,8 @@ import com.easypolicy.post.dto.DraftChunk;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DraftChunkerTest {
 
@@ -42,6 +44,43 @@ class DraftChunkerTest {
                 ② 제5조(신청)의 절차를 따른다.""");
         assertThat(chunks).filteredOn(chunk -> chunk.content().type() == ChunkType.GROUP)
                 .allSatisfy(chunk -> assertThat(chunk.content().content()).isEmpty());
+    }
+
+    @Test
+    void usesClauseNoAsTitleWhenParenthesesAreEmpty() {
+        List<DraftChunk> chunks = chunk(page(1, "제5조( ) 본문", "제6조()", "제7조(\u3000)", "제8조의2 【 】"));
+
+        assertThat(chunks).extracting(chunk -> chunk.content().title(), chunk -> chunk.content().clauseNo())
+                .containsExactly(tuple("제5조", "제5조"), tuple("제6조", "제6조"), tuple("제7조", "제7조"),
+                        tuple("제8조의2", "제8조의2"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "제5조(신청)에 따라 신청한다.", "제5조(신청)의 절차를 따른다.", "제5조(신청)을 준용한다.",
+            "제5조(신청)를 준용한다.", "제5조(신청)에서 정한 서류", "제5조(신청)에도 불구하고", "제5조(신청)에는 적용하지 않는다.",
+            "제5조(신청)과 같다.", "제5조(신청)와 같다.", "제5조(신청)은 제외한다.", "제5조(신청)부터 적용한다.",
+            "제5조(신청)에", "제5조(신청) 및 제6조에 따른다.", "제5조(신청) 또는 제6조를 적용한다.",
+            "제5조(신청), 제6조를 적용한다.", "제5조(신청)ㆍ제6조를 적용한다.", "제5조(신청)제1항에 따른다."
+    })
+    void keepsLineStartingWithCitationInPreviousClause(String citation) {
+        List<DraftChunk> chunks = chunk(page(1, "제1조(목적) 목적을 정한다.", citation));
+
+        assertThat(chunks).singleElement().satisfies(chunk -> assertThat(chunk.content().content())
+                .isEqualTo("제1조(목적) 목적을 정한다.\n" + citation));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "제2조(적용)", "제2조(적용) 이 규정은 사원에게 적용한다.", "제2조(적용)이 규정은 사원에게 적용한다.",
+            "제3조(정의)의사는 의료인을 말한다.", "제4조(과태료)과태료는 다음과 같다.", "제2조(적용)은행은 제외한다.",
+            "제5조(준용) 제4조를 준용한다.", "제5조(준용)제4조를 준용한다.", "제6조(정년)만 60세로 한다."
+    })
+    void startsNewClauseWhenTitleIsFollowedByBody(String clause) {
+        List<DraftChunk> chunks = chunk(page(1, "제1조(목적) 목적을 정한다.", clause));
+
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks.get(1).content().content()).isEqualTo(clause);
     }
 
     @Test

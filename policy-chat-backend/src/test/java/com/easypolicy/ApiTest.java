@@ -1,5 +1,9 @@
 package com.easypolicy;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -7,14 +11,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import com.easypolicy.parsing.extract.PdfExtractException;
+import com.easypolicy.parsing.extract.PdfExtractProcess;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -30,6 +41,45 @@ public abstract class ApiTest {
 
     @Autowired
     protected MockMvc mvc;
+
+    /** 추출을 붙잡거나 실패시킬 때만 바꾼다. 바꾸지 않으면 실제 추출을 한다. */
+    @MockitoSpyBean
+    protected PdfExtractProcess pdfExtractProcess;
+
+    /** 지금의 수정 시각으로 승인을 요청한다. */
+    protected ResultActions approve(long postId) throws Exception {
+        return approve(postId, read(getJson("/api/posts/{id}", postId), "$.data.post.updatedAt"));
+    }
+
+    protected ResultActions approve(long postId, String updatedAt) throws Exception {
+        return postJson("{\"updatedAt\":\"%s\"}".formatted(updatedAt), "/api/posts/{id}/approve", postId);
+    }
+
+    /** 반환한 latch를 열 때까지 추출을 붙잡아 작업을 진행 중으로 둔다. 연 뒤에는 작업이 실패한다. */
+    protected CountDownLatch holdExtraction() {
+        CountDownLatch release = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            release.await(30, TimeUnit.SECONDS);
+            throw new PdfExtractException("붙잡은 추출");
+        }).when(pdfExtractProcess).extract(any());
+        return release;
+    }
+
+    /** 게시글의 작업이 모두 끝날 때까지 기다리고 작업 목록을 반환한다. */
+    protected ResultActions awaitJobs(long postId) throws Exception {
+        await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofMillis(200)).untilAsserted(() ->
+                assertThat(jobStates(postId)).isNotEmpty().doesNotContain("PENDING", "RUNNING"));
+        return getJson("/api/posts/{id}/parse-jobs", postId);
+    }
+
+    protected void awaitRunning(long postId) {
+        await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofMillis(100)).untilAsserted(() ->
+                assertThat(jobStates(postId)).containsExactly("RUNNING"));
+    }
+
+    private List<String> jobStates(long postId) throws Exception {
+        return read(getJson("/api/posts/{id}/parse-jobs", postId), "$.data[*].state");
+    }
 
     protected ResultActions getJson(String path, Object... args) throws Exception {
         return mvc.perform(get(path, args));

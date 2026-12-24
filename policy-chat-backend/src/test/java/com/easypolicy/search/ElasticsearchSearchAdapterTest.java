@@ -29,6 +29,8 @@ import org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchConnect
 import org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchRestClientAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnectionAutoConfiguration;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
 
@@ -38,9 +40,10 @@ import org.testcontainers.elasticsearch.ElasticsearchContainer;
         properties = "spring.elasticsearch.uris=http://localhost:1")
 class ElasticsearchSearchAdapterTest {
 
-    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    // @TestConfiguration이면 Spring Boot가 전체 애플리케이션 설정(DB 포함)까지 읽으므로 @Configuration을 쓴다
+    @Configuration(proxyBeanMethods = false)
     @ImportAutoConfiguration({JacksonAutoConfiguration.class, ElasticsearchRestClientAutoConfiguration.class,
-            ElasticsearchClientAutoConfiguration.class})
+            ElasticsearchClientAutoConfiguration.class, ServiceConnectionAutoConfiguration.class})
     @Import({ElasticsearchTestConfiguration.class, ElasticsearchSearchAdapter.class})
     static class Config {
     }

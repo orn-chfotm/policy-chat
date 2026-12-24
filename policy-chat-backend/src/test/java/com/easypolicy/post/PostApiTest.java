@@ -132,8 +132,8 @@ class PostApiTest extends ApiTest {
     @Test
     void blocksApproveAndCopyWhileParsing() throws Exception {
         long postId = createPost();
+        String beforeSave = read(getJson("/api/posts/{id}", postId), "$.data.post.updatedAt");
         saveChunks(postId, node("a", null, null, "CONTENT", "본문", ""), "").andExpect(status().isOk());
-        String beforeUpload = read(getJson("/api/posts/{id}", postId), "$.data.post.updatedAt");
         CountDownLatch release = holdExtraction();
         try {
             upload(postId, "%PDF-1.4".getBytes()).andExpect(status().isAccepted());
@@ -142,7 +142,7 @@ class PostApiTest extends ApiTest {
             approve(postId).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("POST_PARSING_IN_PROGRESS"));
             // 수정 시각 검사가 추출 중 검사보다 먼저다
-            approve(postId, beforeUpload).andExpect(status().isConflict())
+            approve(postId, beforeSave).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("POST_EDIT_CONFLICT"));
             postJson("", "/api/posts/{id}/copy", postId).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("POST_PARSING_IN_PROGRESS"));

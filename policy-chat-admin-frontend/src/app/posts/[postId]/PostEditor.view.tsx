@@ -94,6 +94,7 @@ export function PostEditorView({ boardName, post, files, serverTree, initialJobs
               postId={post.id}
               updatedAt={editor.tree.updatedAt}
               disabled={isDirty || isSaving || editor.hasConflict || parseJobs.isParsing}
+              onConflict={actions.showConflict}
             />
           )}
         />

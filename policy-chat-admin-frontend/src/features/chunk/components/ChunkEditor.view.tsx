@@ -73,7 +73,7 @@ export function ChunkEditorView({ editor, primaryAction }: Props) {
 
       {hasConflict && (
         <div role="alert" className="flex items-center gap-3 border-b bg-[#fff4d6] px-4 py-2.5 text-sm text-[#7a5600]">
-          <p className="flex-1">다른 곳에서 먼저 수정해 저장하지 못했습니다. 필요한 내용을 복사해 둔 뒤 최신 내용을 불러와 주세요. 불러오면 저장하지 않은 수정은 사라집니다.</p>
+          <p className="flex-1">다른 곳에서 먼저 수정해 저장하거나 승인할 수 없습니다. 필요한 내용을 복사해 둔 뒤 최신 내용을 불러와 주세요. 불러오면 저장하지 않은 수정은 사라집니다.</p>
           <Button variant="outline" size="sm" onMouseDown={(event) => event.preventDefault()} onClick={actions.reload}>최신 내용 불러오기</Button>
         </div>
       )}

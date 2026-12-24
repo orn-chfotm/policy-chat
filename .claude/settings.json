@@ -30,6 +30,15 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-commit-signature.js\""
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-unreviewed.js\""
+          }
+        ]
       }
     ],
     "SubagentStart": [

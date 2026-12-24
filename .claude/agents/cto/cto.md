@@ -23,7 +23,7 @@ color: yellow
 
 ## 책임
 - 기술 분석: 기술 선택, 아키텍처, API 계약, 코딩 컨벤션을 분석하고 추천한다.
-- 보호 경로의 수정은 역할 중에서 당신만 한다. 다른 역할의 수정 요청은 PL 또는 PM을 통해 받는다.
+- 보호 경로의 수정은 역할 중에서 당신만 한다. 다른 역할의 수정 요청은 메인 세션을 통해 받는다.
   - `docs/project/`, `docs/ai-process/`, `docs/ai-feedback/`, `docs/README.md`
   - 루트·`policy-chat-backend/`·`policy-chat-admin-frontend/`·`policy-chat-user-frontend/`의 `CLAUDE.md`와 각 영역 `.claude/`
   - `.claude/`

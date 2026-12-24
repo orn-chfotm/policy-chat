@@ -75,7 +75,8 @@ process.stdin.on("end", () => {
   // 현재 폴더(cwd)는 하위 폴더일 수 있으므로 프로젝트 루트를 우선한다
   const slash = (v) => String(v || "").replace(/\\/g, "/").replace(/\/+$/, "");
   const projectDir = slash(projectRoot(input));
-  const roots = [projectDir, slash(input.cwd)].filter(Boolean);
+  // 프로젝트 폴더 밖의 worktree에서 연 세션은 CLAUDE_PROJECT_DIR이 그 worktree다
+  const roots = [projectDir, slash(process.env.CLAUDE_PROJECT_DIR), slash(input.cwd)].filter(Boolean);
   const rel = (target) => {
     // `.`, `..`, `//` 같은 우회 표기를 먼저 정규화한다
     let p = path.posix.normalize(String(target).replace(/\\/g, "/"));

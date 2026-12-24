@@ -117,8 +117,8 @@ function check(cmd, cwd, root) {
     if (!isProtected(branch)) continue;
 
     if (WRITES.includes(sub)) {
-      // 새 저장소의 첫 커밋은 지킬 내용이 아직 없다
-      const isFirst = git(target, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]) === null;
+      // 저장소에 커밋이 하나도 없으면 첫 커밋은 허용한다. 명령이 실패하면(null) 허용하지 않는다
+      const isFirst = sub === "commit" && git(target, ["rev-list", "-n", "1", "--all"]) === "";
       if (!args.includes("--abort") && !isFirst) deny(`${branch}에서 git ${sub}`);
     } else if (sub === "merge") {
       if (args.includes("--abort") || args.includes("--quit")) continue;

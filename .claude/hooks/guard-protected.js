@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { isProtected, isApprovedTarget, proposalDir } = require("./lib/proposals");
-const { WORKTREES, projectRoot } = require("./lib/project");
+const { WORKTREES, projectRoot, loadConfig } = require("./lib/project");
 
 // Bash 명령 문자열 안에서 보호 경로를 찾는 패턴 (상대/절대 경로 모두)
 const PROTECTED_IN_CMD = [
@@ -87,6 +87,14 @@ process.stdin.on("end", () => {
     if (root) p = p.slice(root.length + 1);
     return p.replace(/^\.\//, "").replace(new RegExp(`^${WORKTREES}/[^/]+/`, "i"), "");
   };
+  // 설정을 읽을 수 없으면 보호할 폴더를 알 수 없으므로 쓰기를 막는다
+  const orDeny = (check) => {
+    try {
+      return check();
+    } catch (e) {
+      deny(e.message);
+    }
+  };
   const protectedMsg = (p) =>
     agent === "cto"
       ? `'${p}'는 사용자가 승인한 제안의 대상 파일이 아니다. docs/reports/cto/proposals/<id>/proposal.json으로 제안하고 승인을 받은 뒤 수정하라.`
@@ -114,10 +122,11 @@ process.stdin.on("end", () => {
     if (targets.some((t) => RECORD_IN_CMD.test(t)) || (FILE_WRITE.test(cmd) && RECORD_IN_CMD.test(cmd))) {
       deny(`${RECORD_MSG} 제안 파일은 Bash로 쓸 수 없다.`);
     }
-    const hit = targets.map(rel).find(isProtected);
+    const hit = orDeny(() => targets.map(rel).find((t) => isProtected(projectDir, t)));
     if (hit) deny(agent === "cto" ? `'${hit}': CTO도 Bash로 보호 경로를 수정할 수 없다. 승인된 제안의 파일은 Edit/Write로 수정한다.` : protectedMsg(hit));
-    if (FILE_WRITE.test(cmd) && PROTECTED_IN_CMD_CI.some((r) => r.test(cmd))) {
-      deny("보호 경로(docs/project, docs/reference, docs/ai-feedback, docs/README.md, harness.config.json, 모든 CLAUDE.md와 .claude)를 변경하는 명령으로 보여 차단했다. CTO도 Bash로는 변경할 수 없다. 읽기 목적이면 쓰기 명령 없이 다시 실행하라.");
+    const inProtectedDir = () => orDeny(() => loadConfig(projectDir).protectedDirs).some((d) => cmd.toLowerCase().includes(`${d.toLowerCase()}/`));
+    if (FILE_WRITE.test(cmd) && (PROTECTED_IN_CMD_CI.some((r) => r.test(cmd)) || inProtectedDir())) {
+      deny("보호 경로(docs/project, docs/reference, docs/ai-feedback, docs/README.md, harness.config.json과 거기 적은 protectedDirs, 모든 CLAUDE.md와 .claude)를 변경하는 명령으로 보여 차단했다. CTO도 Bash로는 변경할 수 없다. 읽기 목적이면 쓰기 명령 없이 다시 실행하라.");
     }
     process.exit(0);
   }
@@ -137,6 +146,6 @@ process.stdin.on("end", () => {
     process.exit(0);
   }
 
-  if (isProtected(p) && !(agent === "cto" && isApprovedTarget(projectDir, p))) deny(protectedMsg(p));
+  if (orDeny(() => isProtected(projectDir, p)) && !(agent === "cto" && isApprovedTarget(projectDir, p))) deny(protectedMsg(p));
   process.exit(0);
 });

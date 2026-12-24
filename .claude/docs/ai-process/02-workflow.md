@@ -20,9 +20,9 @@ PL: 모든 PA 종료 → develop-<topic> 통합 → 빌드·테스트 → 최종
 4. PL이 `develop`에서 통합 브랜치 `develop-<topic>`을 만들고, PA를 호출한다. 지시서에 목표, 관련 문서 경로, 수용 기준, 공유 파일 주의, 고려점, PA 브랜치명(`develop-<topic>-PA1` …)을 넣는다. PL은 `develop-<topic>`을 메인 작업 폴더에 체크아웃한 상태로 PA를 호출하고, 마지막 PA가 끝날 때까지 메인 작업 폴더의 브랜치를 바꾸지 않는다(메인 세션도 같다). PA worktree는 호출 시점의 메인 작업 폴더 HEAD에서 `worktrees/<이름>`에 만들어진다(`.claude/hooks/worktree.js`. 이 프로젝트의 모든 worktree 생성에 적용된다). `worktrees/`는 git에 포함하지 않는다.
 5. 코드 구현은 8절의 위험도별 TDD를 따른다. PA는 최초 시작 시 worktree HEAD가 `develop-<topic>`의 최신 커밋과 같은지 확인한다. 실패·보류로 끝나도 변경이 있으면 자기 브랜치에 커밋하고 해시를 보고한다. 재개는 다음 순서로 한다.
    - 동일 PA 세션과 worktree를 이어서 사용할 수 있는지 먼저 확인한다. 지원되면 그대로 재개하고, 브랜치·HEAD·미커밋 변경과 기존 지시의 범위를 확인한다. 디자인 의존 작업은 재개 시에도 채택 상태를 확인한다.
-   - 동일 세션 재개가 지원되지 않으면, 이전 PA가 종료됐고 `git -C <worktree> status --porcelain`이 비어 있는지 확인한 뒤 해당 worktree만 제거한다(브랜치는 보존). 새 격리 worktree로 호출하며 `resume: develop-<topic>-PA<N> <마지막 커밋>`과 단계·수정 횟수·검증 증거 경로를 전달한다. PA는 해당 브랜치를 체크아웃해 HEAD를 확인한다.
+   - 동일 세션 재개가 지원되지 않으면, 이전 PA가 종료됐고 `git -C <worktree> status --porcelain`이 비어 있는지 확인한 뒤 해당 worktree만 2절의 정리 절차로 제거한다(브랜치는 보존). 새 격리 worktree로 호출하며 `resume: develop-<topic>-PA<N> <마지막 커밋>`과 단계·수정 횟수·검증 증거 경로를 전달한다. PA는 해당 브랜치를 체크아웃해 HEAD를 확인한다.
    - 새 격리 호출로 전환할 때 미커밋 변경이 있거나, 작업 중 권한이 거부되면 보존하고 그 작업만 보류한다. 새 PA에 이전 worktree로 이동해 쓰게 하거나, 다른 역할로 권한 거부를 우회하지 않는다. 단순 재보고를 위해 새 커밋을 만들지 않는다.
-6. PL이 병합 전 `git diff`로 보호 경로 변경 여부를 확인하고 PA 브랜치를 `develop-<topic>`에 병합한 뒤 9절에 따라 통합 빌드·테스트를 확인한다. PA가 정상 종료(수용 기준 충족, 빌드·테스트 통과, 병합 성공)된 경우에만 해당 PA 브랜치(worktree 포함)를 삭제한다. 결과는 메인 세션에 보고한다. API·화면 동작이 바뀐 통합에서는 PL이 로컬 실행 확인도 한다. `.env`가 있는 메인 작업 폴더에서 로컬 환경(`docs/README.md`의 로컬 실행)을 띄우고 수용 기준의 흐름을 HTTP 요청으로 확인한다. PA worktree에는 `.env`가 없으므로 실행 확인을 하지 않는다. 확인한 흐름, 명령, 결과는 `docs/reports/pl/` 최종 보고에 남긴다. 브라우저에서만 확인할 수 있는 항목(화면, 드래그 앤 드롭, CORS)은 사용자 검수 항목으로 넘긴다.
+6. PL이 병합 전 `git diff`로 보호 경로 변경 여부를 확인하고 PA 브랜치를 `develop-<topic>`에 병합한 뒤 9절에 따라 통합 빌드·테스트를 확인한다. PA가 정상 종료(수용 기준 충족, 빌드·테스트 통과, 병합 성공)된 경우에만 해당 PA 브랜치를 삭제하고 worktree는 2절의 정리 절차로 지운다. 결과는 메인 세션에 보고한다. API·화면 동작이 바뀐 통합에서는 PL이 로컬 실행 확인도 한다. `.env`가 있는 메인 작업 폴더에서 로컬 환경(`docs/README.md`의 로컬 실행)을 띄우고 수용 기준의 흐름을 HTTP 요청으로 확인한다. PA worktree에는 `.env`가 없으므로 실행 확인을 하지 않는다. 확인한 흐름, 명령, 결과는 `docs/reports/pl/` 최종 보고에 남긴다. 브라우저에서만 확인할 수 있는 항목(화면, 드래그 앤 드롭, CORS)은 사용자 검수 항목으로 넘긴다.
 7. PL은 모든 PA가 끝나고 6항의 통합·검증을 마친 뒤 최종본을 보고한다. 보고에 최종 커밋 해시를 적는다. 진행 중인 PA가 있거나 커밋하지 않은 코드 변경이 있으면 최종본이 아니다.
 8. 메인 세션은 최종본에만 Reviewer를 호출한다.
    - 지시서에 `review: develop-<topic> <최종 커밋>` 줄을 적는다. Reviewer는 시작할 때와 끝낼 때 브랜치의 HEAD가 그 커밋이고 코드에 커밋하지 않은 변경이 없는지 확인한다. 다르면 리뷰를 멈추고 `blocked`로 보고한다.
@@ -46,6 +46,12 @@ PL: 모든 PA 종료 → develop-<topic> 통합 → 빌드·테스트 → 최종
 
 - `<topic>`은 태스크 주제를 영문 kebab-case로 쓴다. 예: `develop-post`, `develop-post-PA1`
 - 비정상 종료·보류된 PA 브랜치는 삭제하지 않고 PL이 원인과 함께 메인 세션에 보고한다.
+- Windows에서는 저장소마다 `git config core.longpaths true`를 한 번 실행한다(메인 작업 폴더의 `.git/config`에 저장되고 커밋되지 않으므로 새로 clone하면 다시 실행한다). 이 설정이 없으면 경로 한도(260자)를 넘는 빌드·테스트 산출물 때문에 `git worktree remove`가 'Filename too long'으로 실패하고 폴더가 남는다.
+- PA worktree 정리(PL): 대상은 정상 종료해 병합한 PA의 worktree, 또는 1절 5항의 재호출 전에 clean을 확인한 worktree다. 명령은 Bash 호출 하나에 하나씩, worktree 하나씩 실행한다. 진행 중인 다른 PA의 worktree가 있으므로 `worktrees/` 전체를 지우지 않는다.
+  1. `git -C <worktree> status --porcelain`을 확인한다. 추적 파일 변경이 있으면 지우지 않고 보류한다. 미추적 파일만 있으면 파일 이름을 보고에 적는다.
+  2. `git worktree remove <worktree>`를 실행한다. 미추적 파일 때문에 거부되면 1에서 추적 파일 변경이 없다고 확인한 경우에만 `--force`를 붙인다.
+  3. 실패했거나 폴더가 남았으면 `rm -rf <worktree 절대 경로>`로 지운다.
+  4. `git worktree prune`을 실행하고, `git worktree list`와 `worktrees/` 목록으로 남은 것이 없는지 확인해 보고에 남긴다.
 
 ## 3. 작업 분리 기준
 

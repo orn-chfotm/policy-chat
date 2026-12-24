@@ -2,11 +2,13 @@ package com.easypolicy.post;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.easypolicy.ApiTest;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -53,19 +55,19 @@ class PostApiTest extends ApiTest {
     @Test
     void approvesOnceAndFreezesContent() throws Exception {
         long postId = createPost();
-        postJson("", "/api/posts/{id}/approve", postId).andExpect(status().isConflict())
+        approve(postId).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("POST_CONTENT_INCOMPLETE"));
         saveChunks(postId, node("a", null, null, "CONTENT", " ", ""), "").andExpect(status().isOk());
-        postJson("", "/api/posts/{id}/approve", postId).andExpect(status().isConflict())
+        approve(postId).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("POST_CONTENT_INCOMPLETE"));
         saveChunks(postId, node("g", null, null, "GROUP", "", "") + "," + node("a", null, "g", "CONTENT", "본문", ""), "")
                 .andExpect(status().isOk());
 
-        postJson("", "/api/posts/{id}/approve", postId).andExpect(status().isOk())
+        approve(postId).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("APPROVED"))
                 .andExpect(jsonPath("$.data.approvedAt").isNotEmpty());
 
-        postJson("", "/api/posts/{id}/approve", postId).andExpect(status().isConflict())
+        approve(postId).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
         saveChunks(postId, "", "").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
         upload(postId, "%PDF-1.4".getBytes()).andExpect(status().isConflict())
@@ -95,7 +97,7 @@ class PostApiTest extends ApiTest {
         String longest = read(rename(postId, "가".repeat(200), saved).andExpect(status().isOk()), "$.data.updatedAt");
         rename(0, "제목", longest).andExpect(status().isNotFound());
 
-        String approved = read(postJson("", "/api/posts/{id}/approve", postId), "$.data.updatedAt");
+        String approved = read(approve(postId), "$.data.updatedAt");
         rename(postId, "제목", approved).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
     }
@@ -105,20 +107,50 @@ class PostApiTest extends ApiTest {
     }
 
     @Test
+    void approvesOnlyTheContentTheAdminSaw() throws Exception {
+        long postId = createPost();
+        saveChunks(postId, node("a", null, null, "CONTENT", "본문", ""), "").andExpect(status().isOk());
+        String opened = read(getJson("/api/posts/{id}", postId), "$.data.post.updatedAt");
+        saveChunks(postId, node("a", null, null, "CONTENT", "다른 관리자의 본문", ""), "").andExpect(status().isOk());
+
+        approve(postId, opened).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POST_EDIT_CONFLICT"));
+        for (String body : List.of("{}", "{\"updatedAt\":null}", "", "{\"updatedAt\":\"어제\"}")) {
+            postJson(body, "/api/posts/{id}/approve", postId).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+        mvc.perform(post("/api/posts/{id}/approve", postId)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        getJson("/api/posts/{id}", postId).andExpect(jsonPath("$.data.post.status").value("DRAFT"));
+
+        approve(postId).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("APPROVED"));
+        // 이미 승인한 글은 수정 시각과 관계없이 작성 중이 아니라고 알린다
+        approve(postId, opened).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POST_NOT_DRAFT"));
+    }
+
+    @Test
     void blocksApproveAndCopyWhileParsing() throws Exception {
         long postId = createPost();
         saveChunks(postId, node("a", null, null, "CONTENT", "본문", ""), "").andExpect(status().isOk());
-        Long fileId = insertFile(postId, "k1");
-        // 워커가 가져가지 않도록 진행 중인 작업을 직접 넣는다
-        jdbc.update("insert into parse_jobs (post_id, file_id, state, attempt, created_at, updated_at) "
-                + "values (?, ?, 'RUNNING', 1, now(), now())", postId, fileId);
+        String beforeUpload = read(getJson("/api/posts/{id}", postId), "$.data.post.updatedAt");
+        CountDownLatch release = holdExtraction();
+        try {
+            upload(postId, "%PDF-1.4".getBytes()).andExpect(status().isAccepted());
+            awaitRunning(postId);
 
-        for (String action : List.of("approve", "copy")) {
-            postJson("", "/api/posts/{id}/" + action, postId).andExpect(status().isConflict())
+            approve(postId).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("POST_PARSING_IN_PROGRESS"));
+            // 수정 시각 검사가 추출 중 검사보다 먼저다
+            approve(postId, beforeUpload).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("POST_EDIT_CONFLICT"));
+            postJson("", "/api/posts/{id}/copy", postId).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("POST_PARSING_IN_PROGRESS"));
+        } finally {
+            release.countDown();
         }
-        jdbc.update("update parse_jobs set state = 'FAILED' where post_id = ?", postId);
-        postJson("", "/api/posts/{id}/approve", postId).andExpect(status().isOk());
+        awaitJobs(postId).andExpect(jsonPath("$.data[0].state").value("FAILED"));
+        approve(postId).andExpect(status().isOk());
     }
 
     @Test
@@ -129,7 +161,7 @@ class PostApiTest extends ApiTest {
         saveChunks(postId, node("g", null, null, "GROUP", "", "") + "," + node("a", null, "g", "CONTENT", "연차", source)
                 + "," + node("c", null, "g", "COMMON_RULE", "공통 절차", ""), relation("a", "c", "COMMON"))
                 .andExpect(status().isOk());
-        postJson("", "/api/posts/{id}/approve", postId).andExpect(status().isOk());
+        approve(postId).andExpect(status().isOk());
         var original = getJson("/api/posts/{id}/chunks", postId);
         List<Integer> originalIds = read(original, "$.data.chunks[*].id");
 

@@ -17,6 +17,9 @@ class OpenApiTest extends ApiTest {
         String fail = "#/components/schemas/FailResponse";
         docs.andExpect(jsonPath("$.paths['/api/posts/{id}/approve'].post.responses['409'].content['*/*'].schema.$ref")
                         .value(fail))
+                .andExpect(jsonPath("$.paths['/api/posts/{id}/approve'].post.responses['400'].content['*/*'].schema.$ref")
+                        .value(fail))
+                .andExpect(jsonPath("$.paths['/api/posts/{id}/approve'].post.requestBody.required").value(true))
                 .andExpect(jsonPath("$.paths['/api/boards'].get.responses['500'].content['application/json'].schema.$ref")
                         .value(fail))
                 .andExpect(jsonPath("$.components.schemas.FailResponse.properties.code").exists())

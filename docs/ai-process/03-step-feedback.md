@@ -90,7 +90,7 @@
 | CTO | decision, docs, proposals | decisions, files, proposals, applied, verifying | 판단의 근거·대안, 수정 문서 존재, 제안서 형식, 보호 문서 수정과 승인의 대응 | 판단·추천, 승인 요청, 처리한 제안 / 제안별 승인·반려·수정 요청 |
 | PL | task-split, merge, build, test, protected-diff | branch | 통합 브랜치 존재와 이름, HEAD 커밋·변경 파일(git) | 통합 결과, 검수할 브랜치 / 최종 검수 |
 | PA | acceptance, build, test, scope, design-match, commit | branch, commit | `commit`이 `develop-<task>-PA<N>`의 최신 커밋이며 통합 브랜치에 없는 새 커밋, 변경 파일(git) | 구현 결과 / 실패 시 확인 |
-| Reviewer | correctness, security, convention, design-match | report, findings | 보고서 존재, 지적 형식, 필수 지적과 성공의 모순 | 필수/권장 지적과 수정점 / 실패 시 확인 |
+| Reviewer | correctness, security, convention, design-match | report, findings, branch, commit | 보고서 존재, 지적 형식, 필수 지적과 성공의 모순, `commit`이 브랜치의 최신 커밋인지. 성공이면 병합할 수 있는 커밋으로 기록 | 필수/권장 지적과 수정점 / 실패 시 확인 |
 
 세부 필드 형식은 `.claude/agents/<role>/<role>.md`를 따른다.
 

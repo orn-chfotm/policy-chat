@@ -349,7 +349,7 @@ public boolean extendLease(ClaimedJob job, Duration lease) {
 
 ## 6. 대상이 없을 때 (영향 행 0건)
 
-사용자 API(관리자 화면이 부르는 수정·삭제)에서 대상이 없으면 0건으로 조용히 끝내지 않는다. `ApplicationException`을 던지고 `GlobalExceptionHandler`가 `FailResponse`로 바꾼다. 화면은 이 응답의 `message`를 alert로 보여준다.
+사용자 API(관리자 화면이 부르는 수정·삭제)에서 대상이 없으면 0건으로 조용히 끝내지 않는다. `ApplicationException`을 던지고 `GlobalExceptionHandler`가 `FailResponse`로 바꾼다. 화면은 이 응답의 `message`를 오류 알림으로 보여준다(FE는 `window.alert` 대신 공통 알림을 쓴다).
 
 | 상황 | 코드 | 상태 | message 예 |
 |---|---|---|---|
@@ -361,8 +361,10 @@ public boolean extendLease(ClaimedJob job, Duration lease) {
 - 단순 조회 API의 대상 없음은 기존 `<DOMAIN>_NOT_FOUND`(404)를 쓴다.
 - 새 코드는 [API 계약](../../../../docs/project/backend/01-api-contract.md)의 해당 엔드포인트 오류 목록과 Swagger `@ApiResponse`에 함께 적는다.
 
+아래 예시는 대상 없음 처리만 보인다. 실제 수정·삭제 API는 대상을 잠그고 상태·동시 편집을 검사한 뒤 바꾼다. `rename`은 실제 코드와 같은 순서이고, `removeFile`은 잠금과 상태 검사(DRAFT, 추출 진행 중, 출처로 쓰는 청크)를 줄였다.
+
 ```java
-// 삭제: 대상이 없으면 삭제 실패
+// 삭제: 대상이 없으면 삭제 실패(잠금·상태 검사는 생략)
 @Transactional
 public void removeFile(Long postId, Long fileId) {
     PostFile file = postFileRepository.findByIdAndPostId(fileId, postId)
@@ -370,16 +372,18 @@ public void removeFile(Long postId, Long fileId) {
     postFileRepository.delete(file);
 }
 
-// 수정: 대상이 없으면 수정 실패
+// 수정: 잠근 뒤 대상이 없으면 수정 실패. 그다음 상태·동시 편집을 검사한다
 @Transactional
 public PostResponse rename(Long postId, PostTitleRequest request) {
-    Post post = postRepository.findById(postId)
+    Post post = postRepository.findWithLockById(postId)
             .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_UPDATE_FAILED));
+    post.requireDraft();                                  // DRAFT가 아니면 409
+    post.requireUnchangedSince(request.updatedAt());      // 그사이 바뀌었으면 409
     post.rename(request.title());
-    return PostResponse.from(post);
+    return PostResponse.from(postRepository.saveAndFlush(post));
 }
 
-// 벌크 수정: 영향 행이 0건이면 수정 실패
+// 벌크 수정: 영향 행이 0건이면 수정 실패(changeStatus는 2절의 예시 메서드로, 실제 코드에는 없다)
 int changed = postRepository.changeStatus(ids, PostStatus.ARCHIVED, now);
 if (changed == 0) {
     throw new ApplicationException(PostExceptionCode.POST_UPDATE_FAILED);

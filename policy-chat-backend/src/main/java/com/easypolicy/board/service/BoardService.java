@@ -31,11 +31,11 @@ public class BoardService {
     /**
      * 게시판 상태를 바꾼다. 게시글과 챗봇 검색에는 영향을 주지 않는다.
      *
-     * @throws ApplicationException {@code BOARD_NOT_FOUND}: 게시판이 없을 때
+     * @throws ApplicationException {@code BOARD_UPDATE_FAILED}: 수정할 게시판이 없을 때
      */
     @Transactional
     public BoardResponse changeStatus(Long boardId, BoardStatusRequest request) {
-        Board board = findWithLock(boardId);
+        Board board = findWithLock(boardId, BoardExceptionCode.BOARD_UPDATE_FAILED);
         board.changeStatus(request.status());
         return BoardResponse.from(board);
     }
@@ -77,8 +77,12 @@ public class BoardService {
     }
 
     private Board findWithLock(Long boardId) {
+        return findWithLock(boardId, BoardExceptionCode.BOARD_NOT_FOUND);
+    }
+
+    private Board findWithLock(Long boardId, BoardExceptionCode notFound) {
         return boardQueryRepository.findWithLock(boardId)
-                .orElseThrow(() -> new ApplicationException(BoardExceptionCode.BOARD_NOT_FOUND));
+                .orElseThrow(() -> new ApplicationException(notFound));
     }
 
     private Board find(Long boardId) {

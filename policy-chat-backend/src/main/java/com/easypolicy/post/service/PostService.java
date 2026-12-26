@@ -113,13 +113,13 @@ public class PostService {
     /**
      * 게시글 제목을 바꾼다.
      *
-     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
+     * @throws ApplicationException {@code POST_UPDATE_FAILED}: 수정할 게시글이 없을 때,
      *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때,
      *         {@code POST_EDIT_CONFLICT}: 조회한 뒤에 글이 바뀌었을 때
      */
     @Transactional
     public PostResponse rename(Long postId, PostTitleRequest request) {
-        Post post = lock(postId);
+        Post post = lock(postId, PostExceptionCode.POST_UPDATE_FAILED);
         post.requireDraft();
         post.requireUnchangedSince(request.updatedAt());
         post.rename(request.title());
@@ -163,8 +163,12 @@ public class PostService {
     }
 
     private Post lock(Long postId) {
+        return lock(postId, PostExceptionCode.POST_NOT_FOUND);
+    }
+
+    private Post lock(Long postId, PostExceptionCode notFound) {
         return postRepository.findWithLockById(postId)
-                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND));
+                .orElseThrow(() -> new ApplicationException(notFound));
     }
 
     private void requireParsingDone(Long postId) {

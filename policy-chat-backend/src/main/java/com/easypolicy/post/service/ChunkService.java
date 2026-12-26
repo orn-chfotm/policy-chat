@@ -65,7 +65,7 @@ public class ChunkService {
     /**
      * 청크 트리와 연관 연결을 요청 내용으로 바꾼다. 요청에 없는 기존 청크와 연결은 삭제한다.
      *
-     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
+     * @throws ApplicationException {@code POST_UPDATE_FAILED}: 수정할 게시글이 없을 때,
      *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때,
      *         {@code POST_EDIT_CONFLICT}: 편집을 시작한 뒤에 글이 바뀌었을 때,
      *         {@code CHUNK_INVALID_TREE}: key가 겹치거나 부모가 없거나 순환할 때,
@@ -75,7 +75,7 @@ public class ChunkService {
      */
     @Transactional
     public ChunkTreeResponse update(Long postId, ChunkTreeUpdateRequest request) {
-        Post post = lock(postId);
+        Post post = lock(postId, PostExceptionCode.POST_UPDATE_FAILED);
         post.requireDraft();
         post.requireUnchangedSince(request.updatedAt());
         requireTree(request.chunks());
@@ -172,8 +172,12 @@ public class ChunkService {
     }
 
     private Post lock(Long postId) {
+        return lock(postId, PostExceptionCode.POST_NOT_FOUND);
+    }
+
+    private Post lock(Long postId, PostExceptionCode notFound) {
         return postRepository.findWithLockById(postId)
-                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND));
+                .orElseThrow(() -> new ApplicationException(notFound));
     }
 
     private Post touch(Post post) {

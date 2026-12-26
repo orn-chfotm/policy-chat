@@ -75,21 +75,37 @@ public class PostFileService {
      */
     @Transactional
     public void lockDraft(Long postId) {
+        lockDraft(postId, PostExceptionCode.POST_NOT_FOUND);
+    }
+
+    /**
+     * 파일을 지우기 위해 게시글을 잠그고 작성 중인지 확인한다.
+     *
+     * @throws ApplicationException {@code POST_FILE_DELETE_FAILED}: 게시글이 없을 때,
+     *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때
+     */
+    @Transactional
+    public void lockDraftForRemove(Long postId) {
+        lockDraft(postId, PostExceptionCode.POST_FILE_DELETE_FAILED);
+    }
+
+    private void lockDraft(Long postId, PostExceptionCode notFound) {
         postRepository.findWithLockById(postId)
-                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND))
+                .orElseThrow(() -> new ApplicationException(notFound))
                 .requireDraft();
     }
 
     /**
-     * 게시글에서 파일을 뺀다. {@link #lockDraft}로 잠근 뒤에 부른다.
+     * 게시글에서 파일을 뺀다. {@link #lockDraftForRemove}로 잠근 뒤에 부른다.
      *
      * @return 저장소에서 지울 위치. 복제한 글이 같은 원본을 쓰고 있으면 비어 있다
-     * @throws ApplicationException {@code POST_FILE_NOT_FOUND}: 이 게시글의 파일이 아닐 때,
+     * @throws ApplicationException {@code POST_FILE_DELETE_FAILED}: 이 게시글의 파일이 아닐 때,
      *         {@code POST_FILE_IN_USE}: 이 파일을 출처로 쓰는 청크가 있을 때
      */
     @Transactional
     public Optional<String> remove(Long postId, Long fileId) {
-        PostFile file = find(postId, fileId);
+        PostFile file = postFileRepository.findByIdAndPostId(fileId, postId)
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_FILE_DELETE_FAILED));
         if (postChunkSourceRepository.existsByFileId(fileId)) {
             throw new ApplicationException(PostExceptionCode.POST_FILE_IN_USE);
         }

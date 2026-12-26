@@ -9,7 +9,7 @@ paths:
 > 근거: [결정 D-30](../../../../docs/project/overview/03-decisions.md) (2026-12-26). 예시에서 `import`와 무관한 코드는 생략했다.
 
 ## 핵심 규칙
-1. 직접 작성하는 쿼리는 기본적으로 QueryDSL로 쓴다. 쿼리 종류에 따라 아래 표의 방식을 고른다(1절).
+1. 직접 작성하는 쿼리는 기본적으로 QueryDSL로 쓴다. 쿼리 종류에 따라 아래 표의 방식을 고른다(아래 1절).
 2. 정적·단순 쿼리는 파생 메서드 쿼리 또는 `@Query`(JPQL)로 쓴다.
 3. 동적 검색·복잡한 조인은 Custom Repository + `JPAQueryFactory`로 쓴다. 동적 조건은 `where` 다중 파라미터 조합을 기본으로 하고, 조건을 단계적으로 쌓아야 하면 `BooleanBuilder`를 쓴다.
 4. native query는 5절의 경우만 허용한다. 쓰는 이유를 메서드 Javadoc에 적는다.
@@ -23,11 +23,13 @@ paths:
 | 쿼리 | 방식 | 위치 |
 |---|---|---|
 | 고정 조건 2개 이하의 단순 조회 | 파생 메서드 쿼리 | `PostRepository` |
-| 조건이 고정이지만 메서드 이름이 길어지는 조회, 고정 조건의 벌크 update·delete | `@Query`(JPQL) | `PostRepository` |
+| 조건이 고정이지만 메서드 이름이 길어지는 조회 | `@Query`(JPQL) | `PostRepository` |
+| 고정 조건의 벌크 update·delete | `@Query`(JPQL) 또는 QueryDSL. 아래 기준으로 고른다 | `@Query`는 `PostRepository`, QueryDSL은 `PostQueryRepository` / `Impl` |
 | 값에 따라 조건이 달라지는 검색, 2개 이상 테이블 조인, 프로젝션·집계, 잠금 조회 | QueryDSL (`JPAQueryFactory`) | `PostQueryRepository` / `Impl` |
-| DB 전용 문법이 필요한 경우(5절) | native query | `PostQueryRepository` / `Impl` |
+| DB 전용 문법이 필요한 경우(아래 5절) | native query | `PostQueryRepository` / `Impl` |
 
 - 판단이 애매하면 QueryDSL로 쓴다.
+- 벌크 update·delete는 메서드 하나에서만 쓰는 단순 조건이면 `@Query`로 쓴다. 여러 메서드가 같은 조건 식을 함께 쓰거나(예: 색인 Job의 owner·fence·state 조건), 같은 저장소에 QueryDSL 쿼리가 이미 있으면 QueryDSL로 쓴다. 조건 식을 `BooleanExpression` 메서드 하나로 모아 메서드마다 조건이 달라지는 것을 막는다.
 - `@Query`에는 문자열 결합을 쓰지 않는다. 값은 항상 `:name` 파라미터로 넘긴다.
 - `@Query`가 동적 조건(`:x is null or ...`)을 흉내 내기 시작하면 QueryDSL로 옮긴다.
 
@@ -52,7 +54,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             order by p.id desc""")
     List<Post> findOriginals(@Param("boardId") Long boardId, @Param("status") PostStatus status);
 
-    // @Query: 고정 조건의 벌크 update. 영속성 컨텍스트를 비운다(8절)
+    // @Query: 고정 조건의 벌크 update. 영속성 컨텍스트를 비운다(핵심 규칙 8)
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Post p set p.status = :to, p.updatedAt = :now where p.boardId = :boardId and p.status = :from")
     int changeStatus(@Param("boardId") Long boardId, @Param("from") PostStatus from,
@@ -113,7 +115,7 @@ public class PostQueryRepositoryImpl implements PostQueryRepository {
                 // 연관관계 없이 id 컬럼으로 조인한다
                 .join(board).on(board.id.eq(post.boardId))
                 .where(
-                        post.boardId.eq(boardId),          // 소속 조건(6절)
+                        post.boardId.eq(boardId),          // 소속 조건(핵심 규칙 6)
                         statusEq(condition.status()),
                         titleContains(condition.keyword()),
                         publishedFrom(condition.publishedFrom()))
@@ -142,7 +144,7 @@ public class PostQueryRepositoryImpl implements PostQueryRepository {
         return from == null ? null : post.publishedAt.goe(from);
     }
 
-    // 정렬은 허용 목록으로만 매핑한다(7절)
+    // 정렬은 허용 목록으로만 매핑한다(핵심 규칙 7)
     private OrderSpecifier<?>[] orders(Sort sort) {
         List<OrderSpecifier<?>> orders = sort.stream()
                 .filter(order -> SORTS.containsKey(order.getProperty()))
@@ -214,8 +216,10 @@ public Optional<Board> findWithLock(Long boardId) {
 @Override
 public boolean extendLease(ClaimedJob job, Duration lease) {
     return entityManager.createNativeQuery("""
-                    update indexing_jobs set lease_until = now() + :millis * interval '1 millisecond'
-                    where job_id = :jobId and owner = :owner and fence = :fence""")
+                    update indexing_jobs set lease_until = now() + :millis * interval '1 millisecond',
+                        updated_at = now()
+                    where job_id = :jobId and owner = :owner and fence = :fence
+                        and state in ('RUNNING', 'VERIFYING')""")
             .setParameter("millis", lease.toMillis())
             .setParameter("jobId", job.jobId())
             .setParameter("owner", job.owner())
@@ -227,12 +231,29 @@ public boolean extendLease(ClaimedJob job, Duration lease) {
 ❌ 위 경우가 아닌 단순 update·delete·잠금 조회를 native로 쓴다: `@Query` 또는 QueryDSL로 쓴다.
 
 ```java
-// ✅ 소유권 조건이 고정인 상태 변경은 QueryDSL update로 쓴다
-long changed = queryFactory.update(indexingJob)
-        .set(indexingJob.state, to)
-        .set(indexingJob.updatedAt, now)
-        .where(indexingJob.id.eq(job.jobId()),
-                indexingJob.owner.eq(job.owner()),
-                indexingJob.fence.eq(job.fence()))
-        .execute();
+// ✅ 여러 update가 같은 소유권 조건을 쓰므로 QueryDSL update로 쓰고 조건 식을 한 곳에 둔다
+@Override
+public boolean changeState(ClaimedJob job, IndexingJobState state) {
+    entityManager.flush();   // 핵심 규칙 8: 쌓인 Entity 변경을 먼저 반영한다
+    long changed = queryFactory.update(indexingJob)
+            .set(indexingJob.state, state)
+            .set(indexingJob.updatedAt, now())
+            .where(owned(job))
+            .execute();
+    entityManager.clear();   // 벌크 update는 영속성 컨텍스트를 거치지 않는다
+    return changed == 1;
+}
+
+/** 진행 중이고 owner·fence가 같은 작업 */
+private BooleanExpression owned(ClaimedJob job) {
+    return indexingJob.id.eq(job.jobId())
+            .and(indexingJob.owner.eq(job.owner()))
+            .and(indexingJob.fence.eq(job.fence()))
+            .and(indexingJob.state.in(IndexingJobState.RUNNING, IndexingJobState.VERIFYING));
+}
+
+/** 수정 시각. PostgreSQL 정밀도(마이크로초)로 자른다. */
+private Instant now() {
+    return Instant.now().truncatedTo(ChronoUnit.MICROS);
+}
 ```

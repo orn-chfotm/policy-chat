@@ -7,8 +7,10 @@ import java.time.Duration;
 import java.util.Optional;
 
 /**
- * Worker가 색인 작업을 가져가고 보고할 때 쓰는 쿼리. lease는 DB의 {@code now()}로 계산하고 비교한다. 아래의 "소유한
- * 작업"은 진행 중({@code RUNNING}·{@code VERIFYING})이고 owner와 fence가 같은 작업이다.
+ * Worker가 색인 작업을 가져가고 보고할 때 쓰는 쿼리. lease를 계산·비교하는 메서드({@code lockNextClaimable},
+ * {@code start}, {@code extendLease})만 DB의 {@code now()}를 쓰는 native query이고, 나머지는 QueryDSL이다. 아래의
+ * "소유한 작업"은 진행 중({@code RUNNING}·{@code VERIFYING})이고 owner와 fence가 같은 작업이다. 상태·처리 수·실패를
+ * 바꾸는 벌크 update는 영속성 컨텍스트를 flush한 뒤 실행하고 비운다.
  */
 public interface IndexingJobQueryRepository {
 

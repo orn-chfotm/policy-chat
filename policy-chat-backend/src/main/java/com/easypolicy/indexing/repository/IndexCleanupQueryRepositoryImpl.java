@@ -1,19 +1,26 @@
 package com.easypolicy.indexing.repository;
 
+import static com.easypolicy.indexing.domain.QIndexCleanup.indexCleanup;
+
 import com.easypolicy.indexing.dto.CleanupTarget;
+import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-/** DB 시각 계산과 upsert가 필요해 native query를 쓴다. */
 @Repository
-@RequiredArgsConstructor
 public class IndexCleanupQueryRepositoryImpl implements IndexCleanupQueryRepository {
 
     private final EntityManager entityManager;
+    private final JPAQueryFactory queryFactory;
 
+    public IndexCleanupQueryRepositoryImpl(EntityManager entityManager) {
+        this.entityManager = entityManager;
+        this.queryFactory = new JPAQueryFactory(entityManager);
+    }
+
+    /** upsert({@code ON CONFLICT})와 DB 시계 계산이 JPQL로 표현되지 않아 native query를 쓴다. */
     @Override
     public void schedule(Long boardId, Long postId, Duration delay) {
         entityManager.createNativeQuery("""
@@ -26,6 +33,7 @@ public class IndexCleanupQueryRepositoryImpl implements IndexCleanupQueryReposit
                 .executeUpdate();
     }
 
+    /** 만기 비교를 {@code schedule}이 쓴 DB 시계와 같은 {@code now()}로 해야 해서 native query를 쓴다. */
     @Override
     public List<CleanupTarget> findDue() {
         List<?> rows = entityManager.createNativeQuery(
@@ -39,8 +47,10 @@ public class IndexCleanupQueryRepositoryImpl implements IndexCleanupQueryReposit
 
     @Override
     public void delete(Long postId) {
-        entityManager.createNativeQuery("delete from index_cleanups where post_id = :postId")
-                .setParameter("postId", postId)
-                .executeUpdate();
+        entityManager.flush();
+        queryFactory.delete(indexCleanup)
+                .where(indexCleanup.postId.eq(postId))
+                .execute();
+        entityManager.clear();
     }
 }

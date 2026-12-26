@@ -15,7 +15,7 @@ paths:
    - 1:N 조회의 N+1 개선(fetch join 등)
    - JOIN이나 SELECT를 직접 명시해야 할 때(조인, DTO 프로젝션, 집계)
    - 여러 행을 한 번에 바꾸는 벌크 수정·삭제
-   - 동시성 제어를 위해 조건을 원자적으로 걸어야 하는 조건부 update·잠금 조회
+   - 동시성 제어를 위해 조건을 원자적으로 걸어야 하는 조건부 update·잠금 조회, 동시에 지워질 수 있는 행의 멱등 삭제
    - DB 전용 문법이 필요할 때(native, 아래 5절)
 3. **`@Query`와 QueryDSL 사이**: 조건이 고정이면 `@Query`, 조건이 값에 따라 달라지거나(동적 `where`) 2개 이상의 쿼리가 같은 조건 식을 재사용하면 QueryDSL을 쓴다.
 4. 동적 조건은 `where` 다중 파라미터 조합을 기본으로 하고, 조건을 `or`로 묶거나 단계적으로 쌓아야 하면 `BooleanBuilder`를 쓴다.
@@ -24,6 +24,7 @@ paths:
 7. 하위 데이터는 소속 조건을 함께 건다.
 8. 정렬 필드는 허용 목록으로 매핑한다. 사용자 입력으로 정렬 경로를 만들지 않는다.
 9. 벌크 연산 전에 `flush`, 후에 `clear`한다. `updatedAt`은 직접 `set`한다.
+10. 사용자 API의 수정·삭제 대상이 없으면(조회 결과 없음, 영향 행 0건) 0건으로 넘기지 않고 `ApplicationException`을 던져 `FailResponse`로 수정 실패·삭제 실패를 알린다. Worker 내부의 0건은 정상 신호라 예외로 바꾸지 않는다(아래 6절).
 
 ## 1. 선택 순서
 
@@ -118,11 +119,11 @@ public class PostService {
     }
 }
 
-// ✅ 1순위: PK로 지운다
-indexCleanupRepository.deleteById(postId);
+// ✅ 1순위: PK로 지운다(동시에 지워질 일이 없는 행)
+postFileRepository.deleteById(fileId);
 
 // ❌ PK 하나를 지우려고 직접 쿼리를 쓴다
-queryFactory.delete(indexCleanup).where(indexCleanup.postId.eq(postId)).execute();
+queryFactory.delete(postFile).where(postFile.id.eq(fileId)).execute();
 ```
 
 예외: 여러 트랜잭션이 같은 행을 동시에 지울 수 있으면 `deleteById`를 쓰지 않는다. `deleteById`는 select한 뒤 flush 때 delete를 보내므로, 그 사이 다른 트랜잭션이 먼저 지우면 0행 삭제 예외가 나고 호출한 트랜잭션이 롤백된다. 이때는 멱등 삭제를 `@Query`로 쓰고 사유를 남긴다(핵심 규칙 2의 동시성 제어).
@@ -345,3 +346,55 @@ public boolean extendLease(ClaimedJob job, Duration lease) {
 ```
 
 ❌ 위 경우가 아닌 update·delete·잠금 조회를 native로 쓴다.
+
+## 6. 대상이 없을 때 (영향 행 0건)
+
+사용자 API(관리자 화면이 부르는 수정·삭제)에서 대상이 없으면 0건으로 조용히 끝내지 않는다. `ApplicationException`을 던지고 `GlobalExceptionHandler`가 `FailResponse`로 바꾼다. 화면은 이 응답의 `message`를 alert로 보여준다.
+
+| 상황 | 코드 | 상태 | message 예 |
+|---|---|---|---|
+| 삭제할 대상이 없음(이미 삭제됨 포함) | `<DOMAIN>_DELETE_FAILED` | 404 | "이미 삭제된 파일입니다." |
+| 수정할 대상이 없음(조회 결과 없음, 영향 행 0건) | `<DOMAIN>_UPDATE_FAILED` | 404 | "수정할 게시글이 없습니다. 이미 삭제되었을 수 있습니다." |
+| 대상은 있지만 다른 사용자가 먼저 바꿈(동시 편집) | 기존 충돌 코드 | 409 | 기존 문구 |
+
+- 하드 삭제라 "원래 없던 id"와 "이미 삭제된 id"를 구별할 수 없다. 둘 다 위 코드로 응답한다.
+- 단순 조회 API의 대상 없음은 기존 `<DOMAIN>_NOT_FOUND`(404)를 쓴다.
+- 새 코드는 [API 계약](../../../../docs/project/backend/01-api-contract.md)의 해당 엔드포인트 오류 목록과 Swagger `@ApiResponse`에 함께 적는다.
+
+```java
+// 삭제: 대상이 없으면 삭제 실패
+@Transactional
+public void removeFile(Long postId, Long fileId) {
+    PostFile file = postFileRepository.findByIdAndPostId(fileId, postId)
+            .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_FILE_DELETE_FAILED));
+    postFileRepository.delete(file);
+}
+
+// 수정: 대상이 없으면 수정 실패
+@Transactional
+public PostResponse rename(Long postId, PostTitleRequest request) {
+    Post post = postRepository.findById(postId)
+            .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_UPDATE_FAILED));
+    post.rename(request.title());
+    return PostResponse.from(post);
+}
+
+// 벌크 수정: 영향 행이 0건이면 수정 실패
+int changed = postRepository.changeStatus(ids, PostStatus.ARCHIVED, now);
+if (changed == 0) {
+    throw new ApplicationException(PostExceptionCode.POST_UPDATE_FAILED);
+}
+```
+
+```java
+// ❌ 사용자 API에서 0건을 성공으로 넘긴다: 화면은 성공으로 알지만 아무것도 바뀌지 않았다
+postRepository.changeStatus(ids, PostStatus.ARCHIVED, now);
+return;
+```
+
+Worker 내부의 0건은 예외로 바꾸지 않는다.
+
+| 쿼리 | 0건의 뜻 | 처리 |
+|---|---|---|
+| 소유권 조건부 update(`changeState` 등) | 다른 Worker가 Job을 가져갔다 | `false`를 돌려주고 Worker가 작업을 그만둔다 |
+| 정리 기록 멱등 삭제(`deleteByPostId`) | 다른 트랜잭션이 이미 지웠다 | 그대로 끝낸다. 예외를 던지면 발행 전환이 롤백된다 |

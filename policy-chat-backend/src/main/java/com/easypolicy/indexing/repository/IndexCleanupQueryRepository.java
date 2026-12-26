@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * ES에서 지울 글의 기록({@code index_cleanups}). 등록 시각과 만기 비교는 DB의 {@code now()}로 해서 서버 시계와 무관하게
- * 맞춘다. 삭제는 {@code IndexCleanupRepository.deleteById}가 한다.
+ * 맞춘다. 삭제는 {@code IndexCleanupRepository.deleteByPostId}가 한다.
  */
 public interface IndexCleanupQueryRepository {
 

@@ -103,7 +103,7 @@ public class IndexingExecutionService {
         if (previousPostId != null && !Objects.equals(previousPostId, job.postId())) {
             indexCleanupQueryRepository.schedule(job.boardId(), previousPostId, properties.cleanupDelay());
         }
-        indexCleanupRepository.deleteById(job.postId());
+        indexCleanupRepository.deleteByPostId(job.postId());
         return true;
     }
 
@@ -130,7 +130,7 @@ public class IndexingExecutionService {
     @Transactional
     public boolean prepareCleanup(CleanupTarget target) {
         if (Objects.equals(boardService.get(target.boardId()).activePostId(), target.postId())) {
-            indexCleanupRepository.deleteById(target.postId());
+            indexCleanupRepository.deleteByPostId(target.postId());
             return false;
         }
         return !indexingJobRepository.existsByPostIdAndStateIn(target.postId(), IN_PROGRESS);
@@ -139,7 +139,7 @@ public class IndexingExecutionService {
     /** ES 문서를 지운 글의 정리 기록을 지운다. */
     @Transactional
     public void finishCleanup(CleanupTarget target) {
-        indexCleanupRepository.deleteById(target.postId());
+        indexCleanupRepository.deleteByPostId(target.postId());
     }
 
     /** 실패한 정리를 나중에 다시 하도록 미룬다. */

@@ -1,6 +1,6 @@
 # 기술서와 달라진 결정
 
-> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20부터 2026-12-24). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
+> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20~D-29는 2026-12-24, D-30부터 2026-12-26). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
 
 | ID | 결정 | 기술서 v6.0 | 영향 |
 |---|---|---|---|
@@ -33,3 +33,4 @@
 | D-27 | 색인 Job의 실행 값은 제안값으로 시작하고 실측한 뒤 설정으로 조정한다. 임베딩 제한 시간은 실측 뒤 5분으로 조정했다 | 값 없음(§15) | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) 6절 |
 | D-28 | 승인과 발행은 버튼을 나눈다. 승인하면 같은 자리의 버튼이 발행으로 바뀌고 진행률과 오류도 그 자리에 보인다. 시안은 따로 만들지 않는다 | 화면 구성 없음 | [frontend/01-admin](../frontend/01-admin.md) |
 | D-29 | 임베딩 입력 한도는 8,192토큰이다. Ollama 기본값(2,048토큰) 대신 모델의 원래 한도를 쓴다 | 값 없음 | [ai/ollama/01-models](../ai/ollama/01-models.md) 3절 |
+| D-30 | Repository 쿼리는 기본적으로 QueryDSL로 쓴다. 정적·단순 쿼리는 파생 메서드 쿼리 또는 `@Query`(JPQL), 동적 검색·복잡한 조인은 Custom Repository + `JPAQueryFactory`(`where` 다중 파라미터 또는 `BooleanBuilder`)로 쓴다. native query는 `SKIP LOCKED`, DB 시계 기준 계산, `ON CONFLICT` upsert에만 허용한다 | 쿼리 작성 방식 없음 | [BE Repository 규칙](../../../policy-chat-backend/.claude/rules/persistence/01-repository.md) |

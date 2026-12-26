@@ -7,7 +7,7 @@ Java 21, Spring Boot, JPA, PostgreSQL, Elasticsearch, Spring AI(Ollama). 프로�
 
 ## 규칙 (`.claude/rules/`)
 - [01-stack-and-structure.md](.claude/rules/01-stack-and-structure.md) — 기술 스택, 도메인 패키지, 의존 방향, 구현 규약
-- [persistence/01-repository.md](.claude/rules/persistence/01-repository.md) — JPA / QueryDSL Repository 분리, 쿼리 규칙
+- [persistence/01-repository.md](.claude/rules/persistence/01-repository.md) — Repository 분리, 쿼리 방식 선택(메서드 쿼리·`@Query`·QueryDSL·native), 예시
 - [persistence/02-entity.md](.claude/rules/persistence/02-entity.md) — Entity 생성·상태 변경
 - [dto/01-record.md](.claude/rules/dto/01-record.md) — DTO record, 불변성, projection
 - [dto/02-conversion.md](.claude/rules/dto/02-conversion.md) — DTO ↔ Entity 변환

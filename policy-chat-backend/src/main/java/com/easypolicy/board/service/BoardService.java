@@ -52,6 +52,16 @@ public class BoardService {
         findWithLock(boardId);
     }
 
+    /**
+     * 게시판의 발행 글을 바꾼다. {@link #lock}을 부른 트랜잭션에서 쓴다.
+     *
+     * @throws ApplicationException {@code BOARD_NOT_FOUND}: 게시판이 없을 때
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void activate(Long boardId, Long postId) {
+        findWithLock(boardId).activate(postId);
+    }
+
     /** 모든 게시판을 만든 순서로 조회한다. */
     public List<BoardResponse> getAll() {
         return boardRepository.findAllByOrderByIdAsc().stream().map(BoardResponse::from).toList();

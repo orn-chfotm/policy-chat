@@ -17,4 +17,6 @@ public interface IndexingJobRepository extends JpaRepository<IndexingJob, Long> 
     List<IndexingJob> findByPostIdOrderByIdDesc(Long postId);
 
     boolean existsByBoardIdAndStateIn(Long boardId, Collection<IndexingJobState> states);
+
+    boolean existsByPostIdAndStateIn(Long postId, Collection<IndexingJobState> states);
 }

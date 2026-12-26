@@ -4,6 +4,7 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dismissNotice, noticeStore } from '@/shared/lib/notify';
+import { recordNotices } from '@/shared/lib/notify.testing';
 import { fetchIndexingJob } from '../api/job.api';
 import { registerWatch, type WatchEntry } from '../lib/indexingWatchStore';
 import type { IndexingJob } from '../types/job.types';
@@ -19,7 +20,8 @@ const entry = (rest: Partial<WatchEntry> = {}): WatchEntry => ({
 const job = (state: IndexingJob['state'], rest: Partial<IndexingJob> = {}): IndexingJob => ({
   jobId: 7, postId: 1, state, attempt: 1, total: 10, processed: 0, error: null, ...rest,
 });
-const notices = () => noticeStore.get().map(({ message, kind }) => ({ message, kind }));
+let log: ReturnType<typeof recordNotices>;
+const notices = () => log.all().map(({ message, kind }) => ({ message, kind }));
 const stored = () => JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]') as WatchEntry[];
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
@@ -37,23 +39,26 @@ beforeEach(() => {
   vi.useFakeTimers();
   fetchJob.mockReset();
   sessionStorage.clear();
+  log = recordNotices();
   noticeStore.get().forEach(({ id }) => dismissNotice(id));
 });
 afterEach(() => {
+  log.stop();
   vi.useRealTimers();
 });
 
 it('다른 화면에 있어도 끝난 Job의 게시판과 글 제목을 담아 한 번 알린다', async () => {
   registerWatch(entry());
-  fetchJob.mockResolvedValueOnce(job('RUNNING')).mockResolvedValue(job('SUCCESS'));
+  // 캐시에 값이 없으면 마운트 때 한 번 묻고, 이후 2.5초마다 묻는다
+  fetchJob.mockResolvedValueOnce(job('RUNNING')).mockResolvedValueOnce(job('RUNNING')).mockResolvedValue(job('SUCCESS'));
   mount();
   await wait(2500);
   expect(notices()).toEqual([]);
-  await wait(2500);
+  await wait(2600);
   expect(notices()).toEqual([{ message: "[인사] '휴가 규정' 글이 발행되었습니다.", kind: 'info' }]);
   expect(stored()).toEqual([]);
   await wait(10_000);
-  expect(fetchJob).toHaveBeenCalledTimes(2);
+  expect(fetchJob).toHaveBeenCalledTimes(3);
   expect(notices()).toHaveLength(1);
 });
 

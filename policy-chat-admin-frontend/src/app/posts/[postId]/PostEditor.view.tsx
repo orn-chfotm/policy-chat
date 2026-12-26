@@ -35,7 +35,7 @@ export function PostEditorView({ boardName, post, files, serverTree, initialJobs
   const isReadOnly = post.status !== 'DRAFT';
   const editor = useChunkEditor(post.id, serverTree, isReadOnly);
   const parseJobs = useParseJobs(post.id, initialJobs);
-  const indexing = useIndexingJob(post.id, initialIndexingJob);
+  const indexing = useIndexingJob(post.id, initialIndexingJob, { boardName, title: post.title });
   // 성공한 Job은 보이지 않고 글 상태를 따른다. 실패하면 발행 대신 재시도를 둔다
   const shownJob = indexing.job && indexing.job.state !== 'SUCCESS' ? indexing.job : null;
   const canPublish = (post.status === 'APPROVED' || post.status === 'ARCHIVED') && !shownJob;

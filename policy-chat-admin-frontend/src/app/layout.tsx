@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { IndexingWatcherView } from '@/features/job/components/IndexingWatcher.view';
 import { NoticesView } from '@/shared/ui/Notices.view';
 import './globals.css';
 import { ProvidersView } from './Providers.view';
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">{children}</main>
           </div>
           <NoticesView />
+          <IndexingWatcherView />
         </ProvidersView>
       </body>
     </html>

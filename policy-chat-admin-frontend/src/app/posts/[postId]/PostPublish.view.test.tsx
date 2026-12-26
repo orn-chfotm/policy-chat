@@ -9,6 +9,7 @@ import type { IndexingJob } from '@/features/job/types/job.types';
 import { publishPost } from '@/features/post/api/post.api';
 import type { Post, PostStatus } from '@/features/post/types/post.types';
 import { dismissNotice, noticeStore } from '@/shared/lib/notify';
+import { recordNotices } from '@/shared/lib/notify.testing';
 import { NoticesView } from '@/shared/ui/Notices.view';
 import { PostEditorView } from './PostEditor.view';
 
@@ -33,6 +34,7 @@ const job = (state: IndexingJob['state'], rest: Partial<IndexingJob> = {}): Inde
 });
 
 let client: QueryClient;
+let log: ReturnType<typeof recordNotices>;
 function Page({ status = 'APPROVED', initial = null }: { status?: PostStatus; initial?: IndexingJob | null }) {
   return (
     <QueryClientProvider client={client}>
@@ -70,9 +72,11 @@ beforeEach(() => {
   fetchJob.mockReset();
   retry.mockReset();
   sessionStorage.clear();
+  log = recordNotices();
   noticeStore.get().forEach(({ id }) => dismissNotice(id));
 });
 afterEach(() => {
+  log.stop();
   client.clear();
   vi.useRealTimers();
 });
@@ -158,7 +162,7 @@ it('발행 응답의 Job을 2.5초마다 조회하고 성공하면 멈춘 뒤 �
   expect(fetchJob).toHaveBeenCalledTimes(2);
   expect(refresh).toHaveBeenCalledTimes(1);
   // 글 화면과 감시기가 같은 Job을 이중으로 조회하지 않고, 알림은 한 번이다
-  expect(screen.getAllByText("[인사] '휴가 규정' 글이 발행되었습니다.")).toHaveLength(1);
+  expect(log.messages()).toEqual(["[인사] '휴가 규정' 글이 발행되었습니다."]);
 });
 
 it('진행 중에 실패하면 폴링을 멈추고 오류를 보인다', async () => {
@@ -232,7 +236,7 @@ it('발행 응답이 이미 끝난 Job이면 폴링 없이 글 상태를 다시 
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   await wait(10_000);
   expect(fetchJob).not.toHaveBeenCalled();
-  expect(screen.getAllByText("[인사] '휴가 규정' 글이 발행되었습니다.")).toHaveLength(1);
+  expect(log.messages()).toEqual(["[인사] '휴가 규정' 글이 발행되었습니다."]);
 });
 
 it('응답을 받지 못한 뒤 다시 누르면 같은 키를 쓰고, 응답을 받은 뒤에는 새 키를 쓴다', async () => {

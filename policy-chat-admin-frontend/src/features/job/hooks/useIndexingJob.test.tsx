@@ -3,6 +3,7 @@ import { act, render, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dismissNotice, noticeStore } from '@/shared/lib/notify';
+import { recordNotices } from '@/shared/lib/notify.testing';
 import { fetchIndexingJob, retryIndexingJob } from '../api/job.api';
 import { IndexingWatcherView } from '../components/IndexingWatcher.view';
 import type { IndexingJob } from '../types/job.types';
@@ -19,7 +20,8 @@ const PUBLISHED = "[인사] '휴가 규정' 글이 발행되었습니다.";
 const job = (state: IndexingJob['state'], jobId = 7): IndexingJob => ({
   jobId, postId: 1, state, attempt: 1, total: 10, processed: 0, error: null,
 });
-const messages = () => noticeStore.get().map(({ message }) => message);
+let log: ReturnType<typeof recordNotices>;
+const messages = () => log.messages();
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 /** 글 화면의 훅과 레이아웃의 감시기를 같은 QueryClient에 함께 둔다. */
@@ -40,10 +42,12 @@ beforeEach(() => {
   retryJob.mockReset();
   refresh.mockReset();
   sessionStorage.clear();
+  log = recordNotices();
   noticeStore.get().forEach(({ id }) => dismissNotice(id));
 });
 
 afterEach(() => {
+  log.stop();
   vi.useRealTimers();
 });
 
@@ -97,7 +101,7 @@ it('글 화면에 머무는 동안 시작한 Job이 끝나면 알림 한 번과 
     result.current.onStarted(job('QUEUED'));
   });
   await wait(2500);
-  await wait(2500);
+  await wait(2600);
   expect(messages()).toEqual([PUBLISHED]);
   expect(refresh).toHaveBeenCalledTimes(1);
   await wait(10_000);
@@ -122,7 +126,7 @@ it('onStarted로 이미 FAILED인 Job을 받으면 조회 없이 실패를 error
     result.current.onStarted(job('FAILED'));
   });
   await wait(10_000);
-  expect(noticeStore.get().map(({ message, kind }) => ({ message, kind }))).toEqual([
+  expect(log.all().map(({ message, kind }) => ({ message, kind }))).toEqual([
     { message: "[인사] '휴가 규정' 글을 발행하지 못했습니다.", kind: 'error' },
   ]);
   expect(fetchJob).not.toHaveBeenCalled();

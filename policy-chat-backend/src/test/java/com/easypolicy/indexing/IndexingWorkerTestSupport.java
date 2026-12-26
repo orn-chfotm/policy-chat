@@ -216,6 +216,7 @@ abstract class IndexingWorkerTestSupport extends IndexingTestSupport {
             client.indices().refresh(r -> r.index(INDEX));
             return client.search(s -> s.index(INDEX)
                             .query(q -> q.term(t -> t.field("postId").value(String.valueOf(postId))))
+                            .source(src -> src.filter(f -> f.excludeVectors(false)))
                             .size(100), Map.class)
                     .hits().hits().stream()
                     .collect(Collectors.toMap(hit -> hit.id(), hit -> (Map<?, ?>) hit.source()));

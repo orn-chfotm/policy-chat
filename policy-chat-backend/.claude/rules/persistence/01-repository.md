@@ -37,7 +37,7 @@ paths:
 
 | 쿼리 유형 | 선택 | 이유 |
 |---|---|---|
-| PK 단건 조회·상태 변경·삭제 | `findById` + 엔티티 메서드, `deleteById` | 변경 규칙을 엔티티 메서드에 모으고 dirty checking에 맡긴다([Entity 규칙](02-entity.md)) |
+| PK 단건 조회·상태 변경·삭제 | `findById` + 엔티티 메서드, `deleteById` | 변경 규칙을 엔티티 메서드에 모으고 dirty checking에 맡긴다([Entity 규칙](02-entity.md)). 동시에 지워질 수 있는 행은 아래 2절의 예외 |
 | 고정 조건 2개 이하의 조회 | 파생 메서드 쿼리 | 메서드 이름으로 조건이 드러난다 |
 | 고정 조건이 많거나 파생 이름으로 읽기 어려운 조회, 고정 조건의 집계·존재 여부 | `@Query` | 파생 이름이 길어지는 것을 막는다 |
 | 여러 행을 한 번에 바꾸는 벌크 수정 (`changeStatus`) | `@Query` + `@Modifying` | 엔티티를 하나씩 읽어 바꾸면 행 수만큼 update가 나간다 |
@@ -123,6 +123,15 @@ indexCleanupRepository.deleteById(postId);
 
 // ❌ PK 하나를 지우려고 직접 쿼리를 쓴다
 queryFactory.delete(indexCleanup).where(indexCleanup.postId.eq(postId)).execute();
+```
+
+예외: 여러 트랜잭션이 같은 행을 동시에 지울 수 있으면 `deleteById`를 쓰지 않는다. `deleteById`는 select한 뒤 flush 때 delete를 보내므로, 그 사이 다른 트랜잭션이 먼저 지우면 0행 삭제 예외가 나고 호출한 트랜잭션이 롤백된다. 이때는 멱등 삭제를 `@Query`로 쓰고 사유를 남긴다(핵심 규칙 2의 동시성 제어).
+
+```java
+// @Query: 발행 전환과 정리 Worker가 같은 정리 기록을 동시에 지울 수 있어 멱등 삭제로 쓴다. 없으면 0건
+@Modifying(flushAutomatically = true, clearAutomatically = true)
+@Query("delete from IndexCleanup c where c.postId = :postId")
+int deleteByPostId(@Param("postId") Long postId);
 ```
 
 ❌ `PostRepository extends JpaRepository<...>, PostQueryRepository`: 호출부에서 둘이 구별되지 않는다.

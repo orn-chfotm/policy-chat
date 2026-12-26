@@ -57,6 +57,7 @@ public class IndexingJobQueryRepositoryImpl implements IndexingJobQueryRepositor
                 .executeUpdate();
     }
 
+    /** 동시성 제어를 위해 소유권 조건을 걸고 잠그는 조회(핵심 규칙 2). {@code owned} 조건을 재사용해 QueryDSL을 쓴다. */
     @Override
     public boolean lockOwned(ClaimedJob job) {
         // Entity를 올리지 않도록 id만 조회한다. 이후 벌크 update와 1차 캐시가 어긋나지 않는다
@@ -83,6 +84,7 @@ public class IndexingJobQueryRepositoryImpl implements IndexingJobQueryRepositor
                 .executeUpdate() == 1;
     }
 
+    /** 동시성 제어를 위한 조건부 update(핵심 규칙 2). {@code owned} 조건을 재사용해 QueryDSL을 쓴다. */
     @Override
     public boolean updateProcessed(ClaimedJob job, int processed) {
         entityManager.flush();
@@ -95,6 +97,7 @@ public class IndexingJobQueryRepositoryImpl implements IndexingJobQueryRepositor
         return changed == 1;
     }
 
+    /** 동시성 제어를 위한 조건부 update(핵심 규칙 2). {@code owned} 조건을 재사용해 QueryDSL을 쓴다. */
     @Override
     public boolean changeState(ClaimedJob job, IndexingJobState state) {
         entityManager.flush();
@@ -107,6 +110,7 @@ public class IndexingJobQueryRepositoryImpl implements IndexingJobQueryRepositor
         return changed == 1;
     }
 
+    /** 동시성 제어를 위한 조건부 update(핵심 규칙 2). {@code owned} 조건을 재사용해 QueryDSL을 쓴다. */
     @Override
     public boolean fail(ClaimedJob job, String error) {
         entityManager.flush();
@@ -118,18 +122,6 @@ public class IndexingJobQueryRepositoryImpl implements IndexingJobQueryRepositor
                 .execute();
         entityManager.clear();
         return changed == 1;
-    }
-
-    @Override
-    public void failExhausted(Long jobId, String error) {
-        entityManager.flush();
-        queryFactory.update(indexingJob)
-                .set(indexingJob.state, IndexingJobState.FAILED)
-                .set(indexingJob.error, error)
-                .set(indexingJob.updatedAt, now())
-                .where(indexingJob.id.eq(jobId))
-                .execute();
-        entityManager.clear();
     }
 
     /** 진행 중이고 owner·fence가 같은 작업 */

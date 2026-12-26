@@ -1,11 +1,15 @@
 package com.easypolicy.indexing.service;
 
 import com.easypolicy.board.service.BoardService;
+import com.easypolicy.global.error.exception.ApplicationException;
+import com.easypolicy.indexing.code.IndexingExceptionCode;
+import com.easypolicy.indexing.domain.IndexingJob;
 import com.easypolicy.indexing.domain.IndexingJobState;
 import com.easypolicy.indexing.dto.ClaimableJob;
 import com.easypolicy.indexing.dto.ClaimedJob;
 import com.easypolicy.indexing.dto.CleanupTarget;
 import com.easypolicy.indexing.repository.IndexCleanupQueryRepository;
+import com.easypolicy.indexing.repository.IndexCleanupRepository;
 import com.easypolicy.indexing.repository.IndexingJobQueryRepository;
 import com.easypolicy.indexing.repository.IndexingJobRepository;
 import com.easypolicy.post.service.PostService;
@@ -35,6 +39,7 @@ public class IndexingExecutionService {
 
     private final IndexingJobRepository indexingJobRepository;
     private final IndexingJobQueryRepository indexingJobQueryRepository;
+    private final IndexCleanupRepository indexCleanupRepository;
     private final IndexCleanupQueryRepository indexCleanupQueryRepository;
     private final BoardService boardService;
     private final PostService postService;
@@ -49,7 +54,12 @@ public class IndexingExecutionService {
         Optional<ClaimableJob> next = indexingJobQueryRepository.lockNextClaimable();
         while (next.isPresent() && next.get().attempt() >= properties.maxAttempts()) {
             ClaimableJob exhausted = next.get();
-            indexingJobQueryRepository.failExhausted(exhausted.jobId(), EXHAUSTED);
+            // claim이 행을 잠갔으므로 경쟁 없이 읽는다. 없으면 불변식 위반이라 예외로 claim을 되돌린다
+            IndexingJob job = indexingJobRepository.findById(exhausted.jobId())
+                    .orElseThrow(() -> new ApplicationException(IndexingExceptionCode.INDEXING_JOB_NOT_FOUND));
+            job.failExhausted(EXHAUSTED);
+            // 다음 lockNextClaimable(native)이 이 변경을 보도록 먼저 반영한다. 아니면 같은 작업이 다시 선택된다
+            indexingJobRepository.flush();
             indexCleanupQueryRepository.schedule(exhausted.boardId(), exhausted.postId(), Duration.ZERO);
             next = indexingJobQueryRepository.lockNextClaimable();
         }
@@ -93,7 +103,7 @@ public class IndexingExecutionService {
         if (previousPostId != null && !Objects.equals(previousPostId, job.postId())) {
             indexCleanupQueryRepository.schedule(job.boardId(), previousPostId, properties.cleanupDelay());
         }
-        indexCleanupQueryRepository.delete(job.postId());
+        indexCleanupRepository.deleteById(job.postId());
         return true;
     }
 
@@ -120,7 +130,7 @@ public class IndexingExecutionService {
     @Transactional
     public boolean prepareCleanup(CleanupTarget target) {
         if (Objects.equals(boardService.get(target.boardId()).activePostId(), target.postId())) {
-            indexCleanupQueryRepository.delete(target.postId());
+            indexCleanupRepository.deleteById(target.postId());
             return false;
         }
         return !indexingJobRepository.existsByPostIdAndStateIn(target.postId(), IN_PROGRESS);
@@ -129,7 +139,7 @@ public class IndexingExecutionService {
     /** ES 문서를 지운 글의 정리 기록을 지운다. */
     @Transactional
     public void finishCleanup(CleanupTarget target) {
-        indexCleanupQueryRepository.delete(target.postId());
+        indexCleanupRepository.deleteById(target.postId());
     }
 
     /** 실패한 정리를 나중에 다시 하도록 미룬다. */

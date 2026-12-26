@@ -10,8 +10,9 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
 /**
- * ES에서 지울 글의 기록({@code index_cleanups}). QueryDSL로 조회·삭제하기 위한 매핑이다. 등록은 upsert가 필요해
- * {@code IndexCleanupQueryRepository.schedule}이 native query로 하므로 이 Entity를 저장하지 않는다.
+ * ES에서 지울 글의 기록({@code index_cleanups}). 삭제는 {@code IndexCleanupRepository.deleteById}로 하고, 때가 된
+ * 기록의 조회와 등록(upsert)은 DB 시계와 {@code ON CONFLICT}가 필요해 {@code IndexCleanupQueryRepository}가 native
+ * query로 한다. 그래서 이 Entity를 저장하지 않는다.
  */
 @Entity
 @Table(name = "index_cleanups")

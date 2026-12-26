@@ -36,7 +36,4 @@ public interface IndexingJobQueryRepository {
 
     /** 소유한 작업을 {@code FAILED}로 끝낸다. 소유한 작업이 아니면 false. */
     boolean fail(ClaimedJob job, String error);
-
-    /** 잠근 작업을 소유자 확인 없이 {@code FAILED}로 끝낸다. 실행 횟수를 다 쓴 작업에만 쓴다. */
-    void failExhausted(Long jobId, String error);
 }

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fetchIndexingJob, retryIndexingJob } from '@/features/job/api/job.api';
+import { IndexingWatcherView } from '@/features/job/components/IndexingWatcher.view';
 import type { IndexingJob } from '@/features/job/types/job.types';
 import { publishPost } from '@/features/post/api/post.api';
 import type { Post, PostStatus } from '@/features/post/types/post.types';
@@ -36,6 +37,7 @@ function Page({ status = 'APPROVED', initial = null }: { status?: PostStatus; in
   return (
     <QueryClientProvider client={client}>
       <NoticesView />
+      <IndexingWatcherView />
       <PostEditorView
         boardName="인사" post={post(status)} files={[]} serverTree={{ updatedAt: OPENED_AT, chunks: [], relations: [] }}
         initialJobs={[]} initialIndexingJob={initial}
@@ -67,6 +69,7 @@ beforeEach(() => {
   publish.mockReset();
   fetchJob.mockReset();
   retry.mockReset();
+  sessionStorage.clear();
   noticeStore.get().forEach(({ id }) => dismissNotice(id));
 });
 afterEach(() => {
@@ -154,6 +157,8 @@ it('발행 응답의 Job을 2.5초마다 조회하고 성공하면 멈춘 뒤 �
   await wait(10_000);
   expect(fetchJob).toHaveBeenCalledTimes(2);
   expect(refresh).toHaveBeenCalledTimes(1);
+  // 글 화면과 감시기가 같은 Job을 이중으로 조회하지 않고, 알림은 한 번이다
+  expect(screen.getAllByText("[인사] '휴가 규정' 글이 발행되었습니다.")).toHaveLength(1);
 });
 
 it('진행 중에 실패하면 폴링을 멈추고 오류를 보인다', async () => {
@@ -163,6 +168,21 @@ it('진행 중에 실패하면 폴링을 멈추고 오류를 보인다', async (
   await waitFor(() => expect(jobStatus()?.textContent).toContain('색인 건수가 다릅니다.'));
   await wait(10_000);
   expect(fetchJob).toHaveBeenCalledTimes(1);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  // 다른 탭이 시작한 Job은 알리지 않는다
+  expect(screen.queryByText(/글을 발행하지 못했습니다/)).toBeNull();
+});
+
+it('이 탭에서 시작한 Job이 실패하면 오류 원문 없이 실패 알림을 띄운다', async () => {
+  const user = setup();
+  publish.mockResolvedValue(job('QUEUED'));
+  fetchJob.mockResolvedValue(job('FAILED', { error: '색인 건수가 다릅니다.' }));
+  render(<Page />);
+  await clickPublish(user);
+  await wait(2600);
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain("[인사] '휴가 규정' 글을 발행하지 못했습니다.");
+  expect(alert.textContent).not.toContain('색인 건수가 다릅니다.');
   expect(refresh).toHaveBeenCalledTimes(1);
 });
 
@@ -212,6 +232,7 @@ it('발행 응답이 이미 끝난 Job이면 폴링 없이 글 상태를 다시 
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   await wait(10_000);
   expect(fetchJob).not.toHaveBeenCalled();
+  expect(screen.getAllByText("[인사] '휴가 규정' 글이 발행되었습니다.")).toHaveLength(1);
 });
 
 it('응답을 받지 못한 뒤 다시 누르면 같은 키를 쓰고, 응답을 받은 뒤에는 새 키를 쓴다', async () => {

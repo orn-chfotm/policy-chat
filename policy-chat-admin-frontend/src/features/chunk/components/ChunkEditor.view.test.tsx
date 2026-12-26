@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { dismissNotice, noticeStore } from '@/shared/lib/notify';
 import { saveChunkTree } from '../api/chunk.api';
 import { useChunkEditor } from '../hooks/useChunkEditor';
 import type { ChunkNode, ChunkTree } from '../types/chunk.types';
@@ -34,6 +35,7 @@ function failWith(code: string) {
 
 beforeEach(() => {
   save.mockReset();
+  noticeStore.get().forEach(({ id }) => dismissNotice(id));
   save.mockImplementation(async (_postId, tree) => ({
     ...tree,
     updatedAt: '2026-12-24T00:01:00Z',
@@ -115,6 +117,20 @@ it('다른 곳에서 먼저 저장했으면 알리고 입력한 내용을 지우
   await user.click(screen.getByRole('button', { name: '최신 내용 불러오기' }));
   expect(refresh).toHaveBeenCalled();
   expect(content(1).value).toBe('첫 본문');
+});
+
+it('저장할 게시글이 없어 404를 받으면 BE 문구를 오류 알림으로 보이고 입력한 내용을 지우지 않는다', async () => {
+  const message = '수정할 게시글이 없습니다. 이미 삭제되었을 수 있습니다.';
+  const user = userEvent.setup();
+  save.mockRejectedValueOnce(new AxiosError('', '', undefined, undefined, {
+    data: { code: 'POST_UPDATE_FAILED', message, details: [] }, status: 404,
+  } as AxiosResponse));
+  render(<Editor />);
+  await user.type(content(1), '!');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() =>
+    expect(noticeStore.get().map(({ message: text, kind }) => ({ text, kind }))).toEqual([{ text: message, kind: 'error' }]));
+  expect(content(1).value).toBe('첫 본문!');
 });
 
 it('고치는 동안 추출이 끝나 청크가 늘어도 고치던 내용을 유지한다', async () => {

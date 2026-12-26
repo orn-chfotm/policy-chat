@@ -34,11 +34,38 @@
 
 ```http
 POST http://ollama-embedding:11434/api/embed
-{ "model":"bge-m3", "input":["연차휴가를 사용하려면?"] }
+{ "model":"bge-m3", "input":["연차휴가를 사용하려면?"],
+  "truncate":false, "options":{"num_ctx":8192,"num_batch":8192} }
 // 응답: embeddings[0] = float 배열. 1024차원 검증.
 ```
 
-BGE-M3의 모델 profile은 전체 게시판에서 고정한다. 모델을 교체할 때의 절차는 [database/elasticsearch/01-index](../../database/elasticsearch/01-index.md) 1절을 따른다.
+### 입력 한도
+
+- 게시판·상위 분류·제목·본문을 합친 입력 하나에 8,192토큰이다(D-29). 예문으로 잰 값으로는 한글 약 17,000자다. 표나 숫자가 많으면 다를 수 있다.
+- `num_batch`를 함께 보내야 한다. Ollama는 임베딩 모델의 `num_batch`를 2,048로 두고 이보다 긴 입력을 거부하므로 `num_ctx`만 올리면 효과가 없다.
+- 색인과 질문 임베딩에 같은 값을 쓴다. 값이 다르면 Ollama가 모델을 다시 올린다.
+
+### 오류 구별
+
+| 구분 | 조건 | 처리 |
+|---|---|---|
+| 한도 초과 | 413, 또는 400이면서 오류 문구에 `input length exceeds the context length`가 있음 | 재시도하지 않는다 |
+| 일시 오류 | 연결 실패, 시간 초과, 429, 5xx | 제한 재시도([색인과 발행](../../backend/03-indexing-and-publication.md) 6절) |
+| 그 밖의 오류 | 나머지 4xx(모델 없음 404 등), 1024차원이 아닌 응답 | 재시도하지 않고 발행을 실패시킨다 |
+
+한도 초과는 문구로 구별하므로, Ollama 버전을 올릴 때 실제 Ollama를 부르는 별도 테스트로 확인한다.
+
+### 모델 profile
+
+벡터를 만든 조건을 나타내는 문자열이며 전체 게시판에서 고정한다. 형식은 `<모델>@sha256:<digest>/<차원>/<입력 형식 번호>`다.
+
+```text
+bge-m3@sha256:7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab/1024/v1
+```
+
+- 모델 이름과 digest는 `application.yml`에 고정한다. 차원과 입력 형식 번호는 코드 상수로 둔다. `num_ctx`와 `num_batch`는 벡터를 바꾸지 않으므로 넣지 않는다.
+- Worker는 색인 전에 Job에 저장한 profile, 현재 설정의 profile, ES 인덱스에 적힌 profile, Ollama `GET /api/tags`의 실제 digest를 비교한다. 하나라도 다르면 발행을 실패시킨다.
+- 모델을 교체할 때의 절차는 [database/elasticsearch/01-index](../../database/elasticsearch/01-index.md) 1절을 따른다.
 
 ## 4. 답변 생성 호출 (운영 예시)
 

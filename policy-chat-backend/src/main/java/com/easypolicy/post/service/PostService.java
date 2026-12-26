@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -63,15 +64,62 @@ public class PostService {
     }
 
     /**
-     * 게시글 제목을 바꾼다.
+     * 게시글이 속한 게시판 id를 조회한다. 게시글 Entity를 영속성 컨텍스트에 올리지 않아, 게시판 행을 잠그기 전에 써도
+     * 잠금 뒤의 조회가 최신 값을 읽는다.
+     *
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때
+     */
+    public Long getBoardId(Long postId) {
+        return postRepository.findBoardIdById(postId)
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND))
+                .boardId();
+    }
+
+    /**
+     * 발행할 수 있는 글인지 검사한다.
      *
      * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없을 때,
+     *         {@code POST_NOT_PUBLISHABLE}: 승인했거나 보관한 글이 아닐 때
+     */
+    public void requirePublishable(Long postId) {
+        postRepository.findById(postId)
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND))
+                .requirePublishable();
+    }
+
+    /**
+     * 게시글을 발행 상태로 바꾸고 이전 발행 글을 과거 글로 바꾼다. 게시판 행을 잠근 발행 전환 트랜잭션에서만 쓴다.
+     * 게시판별 발행 글 1개 제약이 바로 검사되므로 이전 글을 먼저 DB에 반영한다.
+     *
+     * @param previousPostId 지금 발행 중인 글. 없으면 null
+     * @throws ApplicationException {@code POST_NOT_FOUND}: 게시글이 없거나 그 게시판의 글이 아닐 때,
+     *         {@code POST_NOT_PUBLISHABLE}: 승인했거나 보관한 글이 아닐 때
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void publish(Long boardId, Long postId, Long previousPostId) {
+        Post post = postRepository.findById(postId)
+                .filter(found -> found.getBoardId().equals(boardId))
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND));
+        post.requirePublishable();
+        if (previousPostId != null) {
+            postRepository.findById(previousPostId)
+                    .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND))
+                    .archive();
+            postRepository.flush();
+        }
+        post.publish(Instant.now());
+    }
+
+    /**
+     * 게시글 제목을 바꾼다.
+     *
+     * @throws ApplicationException {@code POST_UPDATE_FAILED}: 수정할 게시글이 없을 때,
      *         {@code POST_NOT_DRAFT}: 작성 중인 글이 아닐 때,
      *         {@code POST_EDIT_CONFLICT}: 조회한 뒤에 글이 바뀌었을 때
      */
     @Transactional
     public PostResponse rename(Long postId, PostTitleRequest request) {
-        Post post = lock(postId);
+        Post post = lock(postId, PostExceptionCode.POST_UPDATE_FAILED);
         post.requireDraft();
         post.requireUnchangedSince(request.updatedAt());
         post.rename(request.title());
@@ -115,8 +163,12 @@ public class PostService {
     }
 
     private Post lock(Long postId) {
+        return lock(postId, PostExceptionCode.POST_NOT_FOUND);
+    }
+
+    private Post lock(Long postId, PostExceptionCode notFound) {
         return postRepository.findWithLockById(postId)
-                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND));
+                .orElseThrow(() -> new ApplicationException(notFound));
     }
 
     private void requireParsingDone(Long postId) {

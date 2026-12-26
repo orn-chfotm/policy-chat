@@ -95,7 +95,9 @@ class PostApiTest extends ApiTest {
                 .andExpect(jsonPath("$.details[0].field").value("title"));
         rename(postId, "가".repeat(201), saved).andExpect(status().isBadRequest());
         String longest = read(rename(postId, "가".repeat(200), saved).andExpect(status().isOk()), "$.data.updatedAt");
-        rename(0, "제목", longest).andExpect(status().isNotFound());
+        rename(0, "제목", longest).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("POST_UPDATE_FAILED"))
+                .andExpect(jsonPath("$.message").value("수정할 게시글이 없습니다. 이미 삭제되었을 수 있습니다."));
 
         String approved = read(approve(postId), "$.data.updatedAt");
         rename(postId, "제목", approved).andExpect(status().isConflict())

@@ -7,7 +7,8 @@ paths:
 
 - 실행: `policy-chat-backend`에서 `./gradlew test`. Docker가 실행 중이어야 한다.
 - DB 테스트는 `@SpringBootTest` + Testcontainers의 실제 PostgreSQL(`postgres:16-alpine`)에서 한다. H2는 쓰지 않는다.
-- ES 테스트는 Nori 플러그인을 설치한 이미지로 하고 Basic 라이선스에서 통과해야 한다.
+- ES 테스트는 `org.testcontainers:testcontainers-elasticsearch`로 한다. 버전은 적지 않고 Spring Boot가 관리하는 값을 쓴다.
+- ES 이미지는 `docker/elasticsearch/Dockerfile`로 빌드해 로컬 실행과 같은 ES와 Nori를 쓴다. 처음 빌드할 때는 Nori를 내려받으므로 인터넷이 필요하다. 테스트에서 라이선스가 `basic`인지 확인한다.
 - 모델은 port를 mock으로 바꾼 테스트와 실제 Ollama를 부르는 테스트를 나눈다. 기본 `test`는 Ollama 없이 통과해야 한다.
 
 ## 필수 대상

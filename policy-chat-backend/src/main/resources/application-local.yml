@@ -7,6 +7,11 @@ spring:
   elasticsearch:
     uris: ${ES_URIS:http://localhost:9200}
 
+easy-policy:
+  ai:
+    embedding:
+      base-url: ${OLLAMA_EMBEDDING_URL:http://localhost:11434}
+
 management:
   endpoint:
     health:

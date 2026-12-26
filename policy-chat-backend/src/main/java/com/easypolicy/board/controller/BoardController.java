@@ -56,7 +56,7 @@ public class BoardController {
             @ApiResponse(responseCode = "200", description = "변경 성공"),
             @ApiResponse(responseCode = "400", description = "`INVALID_INPUT`: 입력값이 올바르지 않다.",
                     content = @Content(schema = @Schema(implementation = FailResponse.class))),
-            @ApiResponse(responseCode = "404", description = "`BOARD_NOT_FOUND`: 게시판이 없다.",
+            @ApiResponse(responseCode = "404", description = "`BOARD_UPDATE_FAILED`: 수정할 게시판이 없다.",
                     content = @Content(schema = @Schema(implementation = FailResponse.class)))
     })
     @PatchMapping("/api/boards/{id}")

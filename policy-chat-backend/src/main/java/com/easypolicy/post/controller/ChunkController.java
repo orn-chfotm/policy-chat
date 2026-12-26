@@ -47,7 +47,7 @@ public class ChunkController {
                     + "`CHUNK_INVALID_RELATION`: 연관 연결이 올바르지 않다. "
                     + "`CHUNK_INVALID_SOURCE`: 출처 파일이나 페이지가 올바르지 않다.",
                     content = @Content(schema = @Schema(implementation = FailResponse.class))),
-            @ApiResponse(responseCode = "404", description = "`POST_NOT_FOUND`: 게시글이 없다.",
+            @ApiResponse(responseCode = "404", description = "`POST_UPDATE_FAILED`: 수정할 게시글이 없다.",
                     content = @Content(schema = @Schema(implementation = FailResponse.class))),
             @ApiResponse(responseCode = "409", description = "`POST_NOT_DRAFT`: 작성 중인 게시글이 아니다. "
                     + "`POST_EDIT_CONFLICT`: 편집을 시작한 뒤에 글이 바뀌었다.",

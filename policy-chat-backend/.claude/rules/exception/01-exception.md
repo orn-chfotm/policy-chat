@@ -45,6 +45,7 @@ public enum PostExceptionCode implements ExceptionCode {
 |---|---|
 | 입력값·형식 오류 | 400 |
 | 단건 결과 없음 | 404 |
+| 사용자 API의 수정·삭제 대상 없음(영향 행 0건 포함). `<DOMAIN>_UPDATE_FAILED`, `<DOMAIN>_DELETE_FAILED` ([Repository](../persistence/01-repository.md) 6절) | 404 |
 | 현재 상태와 충돌(중복 발행, DRAFT 아님, 동시 편집) | 409 |
 | 서버 오류 | 500 |
 

@@ -40,7 +40,7 @@ function Page({ tree = serverTree, current = post }: { tree?: ChunkTree; current
   return (
     <QueryClientProvider client={client}>
       <NoticesView />
-      <PostEditorView boardName="인사" post={current} files={[]} serverTree={tree} initialJobs={[]} />
+      <PostEditorView boardName="인사" post={current} files={[]} serverTree={tree} initialJobs={[]} initialIndexingJob={null} />
     </QueryClientProvider>
   );
 }

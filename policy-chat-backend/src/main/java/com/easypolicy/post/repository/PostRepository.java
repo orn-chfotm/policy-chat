@@ -1,6 +1,7 @@
 package com.easypolicy.post.repository;
 
 import com.easypolicy.post.domain.Post;
+import com.easypolicy.post.dto.PostBoardId;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
@@ -13,4 +14,6 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Post> findWithLockById(Long id);
+
+    Optional<PostBoardId> findBoardIdById(Long id);
 }

@@ -123,8 +123,11 @@ class ParsingApiTest extends ApiTest {
         removeFile(postId, fileId).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("POST_FILE_IN_USE"));
         removeFile(createPost(), fileId).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("POST_FILE_NOT_FOUND"));
-        removeFile(0, fileId).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("POST_FILE_DELETE_FAILED"))
+                .andExpect(jsonPath("$.message").value("이미 삭제된 파일입니다."));
+        removeFile(0, fileId).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("POST_FILE_DELETE_FAILED"))
+                .andExpect(jsonPath("$.message").value("이미 삭제된 파일입니다."));
 
         long copyId = readNumber(postJson("", "/api/posts/{id}/copy", postId), "$.data.postId");
         long copiedFileId = readNumber(getJson("/api/posts/{id}", copyId), "$.data.files[0].id");

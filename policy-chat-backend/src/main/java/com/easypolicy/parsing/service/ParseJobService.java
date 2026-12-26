@@ -64,11 +64,11 @@ public class ParseJobService implements ParsingStatusChecker {
      *
      * @return 저장소에서 지울 위치. 복제한 글이 같은 원본을 쓰고 있으면 비어 있다
      * @throws ApplicationException {@code POST_PARSING_IN_PROGRESS}: 이 파일의 추출이 끝나지 않았을 때. 나머지 오류는
-     *         {@link PostFileService#lockDraft}, {@link PostFileService#remove}와 같다
+     *         {@link PostFileService#lockDraftForRemove}, {@link PostFileService#remove}와 같다
      */
     @Transactional
     public Optional<String> removeFile(Long postId, Long fileId) {
-        postFileService.lockDraft(postId);
+        postFileService.lockDraftForRemove(postId);
         List<ParseJob> jobs = parseJobRepository.findByPostIdAndFileId(postId, fileId);
         if (jobs.stream().anyMatch(ParseJob::isInProgress)) {
             throw new ApplicationException(PostExceptionCode.POST_PARSING_IN_PROGRESS);

@@ -44,7 +44,8 @@ class BoardApiTest extends ApiTest {
         patchJson("{\"status\":\"CLOSED\"}", "/api/boards/{id}", id).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         patchJson("{\"status\":\"ACTIVE\"}", "/api/boards/0").andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("BOARD_NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("BOARD_UPDATE_FAILED"))
+                .andExpect(jsonPath("$.message").value("수정할 게시판이 없습니다. 이미 삭제되었을 수 있습니다."));
     }
 
     @Test

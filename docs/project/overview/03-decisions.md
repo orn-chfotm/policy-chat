@@ -1,6 +1,6 @@
 # 기술서와 달라진 결정
 
-> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20부터 2026-12-24). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
+> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20~D-29는 2026-12-24, D-30부터 2026-12-26). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
 
 | ID | 결정 | 기술서 v6.0 | 영향 |
 |---|---|---|---|
@@ -30,5 +30,8 @@
 | D-24 | ES에는 발행 중인 글의 청크만 둔다. 마지막 규정이 기준이므로 이전 규정은 ES에 두지 않는다 | 전환 후 이전 글의 ES 문서 삭제(§14). 같은 방향 | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |
 | D-25 | 승인 요청에도 `updatedAt`을 받아, 화면을 연 뒤 바뀐 글이면 409로 거부한다 | 동시 편집 검사는 청크 저장에만 있음(§22) | [backend/01-api-contract](../backend/01-api-contract.md) |
 | D-26 | 임베딩 모델의 입력 한도를 넘는 청크는 자르거나 나누지 않고 발행을 실패시킨다. 어느 청크인지 알린다 | 처리 방식 없음 | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) |
-| D-27 | 색인 Job의 실행 값은 제안값으로 시작하고 실측한 뒤 설정으로 조정한다 | 값 없음(§15) | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) 6절 |
+| D-27 | 색인 Job의 실행 값은 제안값으로 시작하고 실측한 뒤 설정으로 조정한다. 임베딩 제한 시간은 실측 뒤 5분으로 조정했다 | 값 없음(§15) | [backend/03-indexing-and-publication](../backend/03-indexing-and-publication.md) 6절 |
 | D-28 | 승인과 발행은 버튼을 나눈다. 승인하면 같은 자리의 버튼이 발행으로 바뀌고 진행률과 오류도 그 자리에 보인다. 시안은 따로 만들지 않는다 | 화면 구성 없음 | [frontend/01-admin](../frontend/01-admin.md) |
+| D-29 | 임베딩 입력 한도는 8,192토큰이다. Ollama 기본값(2,048토큰) 대신 모델의 원래 한도를 쓴다 | 값 없음 | [ai/ollama/01-models](../ai/ollama/01-models.md) 3절 |
+| D-30 | Repository는 JPA 기본 기능(`findById`·`save`·`deleteById`·파생 쿼리·엔티티 메서드 + dirty checking)을 1순위로 쓴다. 직접 쿼리(`@Query`·QueryDSL)는 복잡한 조회 조건, 1:N의 N+1 개선, JOIN·SELECT 직접 명시, 여러 행 벌크 수정, 동시성 제어용 조건부 update·잠금, 동시에 지워질 수 있는 행의 멱등 삭제, DB 전용 문법(native)일 때만 쓴다. 직접 쿼리 중 조건이 고정이면 `@Query`, 동적이거나 조건 식을 재사용하면 QueryDSL(`where` 다중 파라미터 또는 `BooleanBuilder`)을 쓴다(2026-12-26 개정) | 쿼리 작성 방식 없음 | [BE Repository 규칙](../../../policy-chat-backend/.claude/rules/persistence/01-repository.md) |
+| D-31 | 사용자 API의 수정·삭제 대상이 없으면(조회 결과 없음, 영향 행 0건) 0건으로 넘기지 않고 `ApplicationException`으로 `FailResponse`를 돌려준다. 코드는 `<DOMAIN>_UPDATE_FAILED`·`<DOMAIN>_DELETE_FAILED`, 상태는 404, 화면은 message를 오류 알림으로 보여준다. 색인 Worker 내부의 0건(소유권 상실, 멱등 삭제)은 정상 신호라 예외로 바꾸지 않는다(2026-12-26) | 처리 방식 없음 | [BE Repository 규칙](../../../policy-chat-backend/.claude/rules/persistence/01-repository.md) 6절, [예외](../../../policy-chat-backend/.claude/rules/exception/01-exception.md) |

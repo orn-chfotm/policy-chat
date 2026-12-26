@@ -109,6 +109,11 @@ class ChunkApiTest extends ApiTest {
         saveChunks(postId, chunk.formatted("가".repeat(201), "2026-01-02"), "").andExpect(status().isBadRequest());
         saveChunks(postId, chunk.formatted("가", "2026-01-01"), "").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details[0].reason").value("시행 종료일은 시작일보다 앞설 수 없습니다."));
-        getJson("/api/posts/0/chunks").andExpect(status().isNotFound());
+        getJson("/api/posts/0/chunks").andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
+        putJson("{\"updatedAt\":\"2026-01-01T00:00:00Z\",\"chunks\":[],\"relations\":[]}",
+                "/api/posts/{id}/chunks", 0).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("POST_UPDATE_FAILED"))
+                .andExpect(jsonPath("$.message").value("수정할 게시글이 없습니다. 이미 삭제되었을 수 있습니다."));
     }
 }

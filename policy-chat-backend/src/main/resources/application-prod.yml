@@ -9,6 +9,11 @@ spring:
     username: ${ES_USERNAME}
     password: ${ES_PASSWORD}
 
+easy-policy:
+  ai:
+    embedding:
+      base-url: ${OLLAMA_EMBEDDING_URL}
+
 springdoc:
   api-docs:
     enabled: false

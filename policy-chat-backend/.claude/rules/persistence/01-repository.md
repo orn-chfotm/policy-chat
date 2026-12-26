@@ -6,32 +6,95 @@ paths:
 
 # Repository 규칙 (JPA / QueryDSL)
 
-> 근거: [결정 D-30](../../../../docs/project/overview/03-decisions.md) (2026-12-26). 예시에서 `import`와 무관한 코드는 생략했다.
+> 근거: [결정 D-30](../../../../docs/project/overview/03-decisions.md) (2026-12-26 개정). 예시에서 `import`와 무관한 코드는 생략했다.
 
 ## 핵심 규칙
-1. 직접 작성하는 쿼리는 기본적으로 QueryDSL로 쓴다. 쿼리 종류에 따라 아래 표의 방식을 고른다(아래 1절).
-2. 정적·단순 쿼리는 파생 메서드 쿼리 또는 `@Query`(JPQL)로 쓴다.
-3. 동적 검색·복잡한 조인은 Custom Repository + `JPAQueryFactory`로 쓴다. 동적 조건은 `where` 다중 파라미터 조합을 기본으로 하고, 조건을 단계적으로 쌓아야 하면 `BooleanBuilder`를 쓴다.
-4. native query는 5절의 경우만 허용한다. 쓰는 이유를 메서드 Javadoc에 적는다.
-5. Spring Data interface와 Custom Repository interface는 파일을 나누고, 서로 상속하지 않고 Service에 각각 주입한다.
+1. **기본값**: 단순 정적 조회·파생 쿼리는 Spring Data 메서드 쿼리 또는 `@Query`(JPQL)를 쓴다.
+2. **QueryDSL 필수**: 아래 중 하나라도 해당하면 QueryDSL(Custom Repository + `JPAQueryFactory`)을 쓴다. 3보다 우선한다.
+   - 검색 조건이 2개 이상 조합된다(동적 `where`).
+   - 2개 이상의 쿼리가 같은 조건 식(`BooleanExpression` 등)을 재사용한다.
+   - 타입 안전한 다중 조인이나 DTO 프로젝션이 필요하다.
+3. **예외 허용**: 벌크 수정(`@Modifying`), DB 고유 힌트·native 쿼리는 `@Query`를 허용한다. 같은 저장소나 QueryDSL 옆에 둘 때는 사유를 주석으로 남긴다.
+4. 동적 조건은 `where` 다중 파라미터 조합을 기본으로 하고, 조건을 `or`로 묶거나 단계적으로 쌓아야 하면 `BooleanBuilder`를 쓴다.
+5. 두 방식은 파일로 나눈다. `PostRepository`는 메서드 쿼리·`@Query`, `PostQueryRepository`/`Impl`은 QueryDSL이다. 두 interface는 서로 상속하지 않고 Service에 각각 주입한다(아래 2절).
 6. 하위 데이터는 소속 조건을 함께 건다.
 7. 정렬 필드는 허용 목록으로 매핑한다. 사용자 입력으로 정렬 경로를 만들지 않는다.
 8. 벌크 연산 전에 `flush`, 후에 `clear`한다. `updatedAt`은 직접 `set`한다.
 
-## 1. 쿼리 방식 고르기
+> 조회는 동적 조건이나 조건 식 재사용이 있으면 QueryDSL을 사용한다. 단순 정적 조회와 `@Modifying` 벌크 쿼리(`changeStatus` 등)는 `@Query`를 허용하며, 기존 QueryDSL 저장소 옆에 둘 때는 사유를 주석으로 남긴다.
 
-| 쿼리 | 방식 | 위치 |
+### 한눈에 보는 예시
+
+```java
+public interface PostRepository extends JpaRepository<Post, Long> {
+
+    // 예외(@Query): PK·상태 기반 벌크 수정이라 검색 조건(BooleanExpression)과 무관하다
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Post p set p.status = :status, p.updatedAt = :now where p.id in :ids")
+    int changeStatus(@Param("ids") List<Long> ids, @Param("status") PostStatus status, @Param("now") Instant now);
+}
+
+@Repository
+public class PostQueryRepositoryImpl implements PostQueryRepository {
+
+    private final JPAQueryFactory queryFactory;
+
+    public PostQueryRepositoryImpl(EntityManager entityManager) {
+        this.queryFactory = new JPAQueryFactory(entityManager);
+    }
+
+    // QueryDSL: 동적 검색 + 조건 식 재사용 대상
+    @Override
+    public List<Post> findByCondition(Long boardId, PostSearchCondition cond) {
+        return queryFactory
+                .selectFrom(post)
+                .where(post.boardId.eq(boardId), statusEq(cond.status()), titleContains(cond.keyword()))
+                .fetch();
+    }
+
+    // QueryDSL: findByCondition과 같은 조건 식을 재사용한다
+    @Override
+    public long countPublished(Long boardId, PostSearchCondition cond) {
+        Long count = queryFactory
+                .select(post.count())
+                .from(post)
+                .where(post.boardId.eq(boardId), statusEq(PostStatus.PUBLISHED), titleContains(cond.keyword()))
+                .fetchOne();
+        return count == null ? 0 : count;
+    }
+
+    private BooleanExpression statusEq(PostStatus status) {
+        return status != null ? post.status.eq(status) : null;
+    }
+
+    private BooleanExpression titleContains(String keyword) {
+        return keyword != null && !keyword.isBlank() ? post.title.containsIgnoreCase(keyword) : null;
+    }
+}
+```
+
+## 1. 한눈에 보는 선택표
+
+| 쿼리 유형 | 선택 | 이유 |
 |---|---|---|
-| 고정 조건 2개 이하의 단순 조회 | 파생 메서드 쿼리 | `PostRepository` |
-| 조건이 고정이지만 메서드 이름이 길어지는 조회 | `@Query`(JPQL) | `PostRepository` |
-| 고정 조건의 벌크 update·delete | `@Query`(JPQL) 또는 QueryDSL. 아래 기준으로 고른다 | `@Query`는 `PostRepository`, QueryDSL은 `PostQueryRepository` / `Impl` |
-| 값에 따라 조건이 달라지는 검색, 2개 이상 테이블 조인, 프로젝션·집계, 잠금 조회 | QueryDSL (`JPAQueryFactory`) | `PostQueryRepository` / `Impl` |
-| DB 전용 문법이 필요한 경우(아래 5절) | native query | `PostQueryRepository` / `Impl` |
+| PK·상태 기반 벌크 수정 (`changeStatus`) | `@Query` + `@Modifying` | QueryDSL 벌크는 영속성 컨텍스트 동기화·가독성 이점이 적다 |
+| 파라미터 조합 검색 (`findByCondition`, 3절의 `search`) | QueryDSL | `null` 조건을 무시하고 `BooleanExpression`을 재사용할 수 있다 |
+| 같은 조건을 공유하는 파생 조회 (`countPublished`) | QueryDSL | 조건 중복을 막는다 |
+| 고정 조건 + 단순 집계·존재 여부 | `@Query` (또는 파생 쿼리) | Custom·Q-타입 조합의 보일러플레이트를 줄인다 |
+| DB 고유 힌트·CTE·윈도우 함수, `SKIP LOCKED`, `ON CONFLICT`, DB 시계 계산 | `@Query(nativeQuery = true)` 또는 별도 조회 계층(`*QueryRepositoryImpl`의 native) | JPQL·QueryDSL의 한계를 피한다(아래 5절) |
 
-- 판단이 애매하면 QueryDSL로 쓴다.
-- 벌크 update·delete는 메서드 하나에서만 쓰는 단순 조건이면 `@Query`로 쓴다. 여러 메서드가 같은 조건 식을 함께 쓰거나(예: 색인 Job의 owner·fence·state 조건), 같은 저장소에 QueryDSL 쿼리가 이미 있으면 QueryDSL로 쓴다. 조건 식을 `BooleanExpression` 메서드 하나로 모아 메서드마다 조건이 달라지는 것을 막는다.
+- 벌크 수정이라도 여러 쿼리가 같은 조건 식을 쓰면 핵심 규칙 2가 3보다 우선한다. 예: 색인 Job의 상태 변경 4개는 owner·fence·state 조건을 함께 쓰므로 QueryDSL이다(아래 5절 예시).
+- 메서드 쿼리는 고정 조건 2개 이하에 쓴다. 그보다 길어지면 `@Query`로 쓴다.
 - `@Query`에는 문자열 결합을 쓰지 않는다. 값은 항상 `:name` 파라미터로 넘긴다.
 - `@Query`가 동적 조건(`:x is null or ...`)을 흉내 내기 시작하면 QueryDSL로 옮긴다.
+- 이미 QueryDSL로 쓴 단순 쿼리(예: board 잠금 조회)를 이 규칙 때문에 옮기지는 않는다. 새로 쓰거나 고칠 때 적용한다.
+
+### 리뷰 체크리스트
+
+- [ ] 동적 조건 또는 조건 식(`BooleanExpression` 등) 재사용이 있는가? → 예면 QueryDSL
+- [ ] `@Modifying` 벌크 수정 또는 native 전용 문법인가? → 예면 `@Query` (주석 필수)
+- [ ] 기존 QueryDSL 저장소와 같은 파일·interface에 `@Query`나 native를 뒀다면 이유 주석이 있는가?
+- [ ] 문서 규칙 문장과 아래 예시 코드의 선택이 일치하는가?
 
 ## 2. 파일 3개로 나눈다
 
@@ -54,11 +117,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             order by p.id desc""")
     List<Post> findOriginals(@Param("boardId") Long boardId, @Param("status") PostStatus status);
 
-    // @Query: 고정 조건의 벌크 update. 영속성 컨텍스트를 비운다(핵심 규칙 8)
+    // 예외(@Query): PK·상태 기반 벌크 수정이라 검색 조건(BooleanExpression)과 무관하다. 영속성 컨텍스트를 비운다(핵심 규칙 8)
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Post p set p.status = :to, p.updatedAt = :now where p.boardId = :boardId and p.status = :from")
-    int changeStatus(@Param("boardId") Long boardId, @Param("from") PostStatus from,
-            @Param("to") PostStatus to, @Param("now") Instant now);
+    @Query("update Post p set p.status = :status, p.updatedAt = :now where p.id in :ids")
+    int changeStatus(@Param("ids") List<Long> ids, @Param("status") PostStatus status, @Param("now") Instant now);
 }
 
 public interface PostQueryRepository {
@@ -192,9 +254,16 @@ postChunkRepository.findById(chunkId);
 
 ## 5. 잠금과 native query
 
-- 행 잠금 조회는 QueryDSL의 `setLockMode(LockModeType.PESSIMISTIC_WRITE)`를 쓴다. 발행 전환의 board row 잠금, 소유권을 확인하는 Job 잠금이 여기에 해당한다.
+- 단순 행 잠금 조회는 `@Lock(LockModeType.PESSIMISTIC_WRITE)` + `@Query`를 기본으로 한다.
+- 잠금 조건을 다른 쿼리와 함께 쓰면 QueryDSL의 `setLockMode`를 쓴다(핵심 규칙 2). 소유권을 확인하는 색인 Job 잠금(`lockOwned`)은 상태 변경과 같은 `owned()` 조건을 쓰므로 QueryDSL이다. 기존 board 잠금(`BoardQueryRepositoryImpl.findWithLock`)은 QueryDSL로 이미 쓰여 있어 그대로 둔다.
 
 ```java
+// ✅ 기본: 단순 행 잠금
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select b from Board b where b.id = :boardId")
+Optional<Board> findWithLock(@Param("boardId") Long boardId);
+
+// ✅ 잠금 조건을 다른 쿼리와 함께 쓸 때: QueryDSL
 public Optional<Board> findWithLock(Long boardId) {
     return Optional.ofNullable(queryFactory.selectFrom(board)
             .where(board.id.eq(boardId))
@@ -203,13 +272,14 @@ public Optional<Board> findWithLock(Long boardId) {
 }
 ```
 
-- native query는 JPQL·QueryDSL로 표현할 수 없는 아래 경우만 허용한다. 해당 쿼리는 실제 PostgreSQL에서 테스트한다.
+- native query는 JPQL·QueryDSL로 표현할 수 없는 DB 전용 문법이 필요할 때만 쓴다. `@Query(nativeQuery = true)` 또는 별도 조회 계층(`*QueryRepositoryImpl`에서 `EntityManager`로 실행)에 두고, 메서드 Javadoc에 사유를 적는다. 해당 쿼리는 실제 PostgreSQL에서 테스트한다. 이 프로젝트의 경우는 아래와 같다.
 
 | 경우 | 예 | 이유 |
 |---|---|---|
 | `FOR UPDATE SKIP LOCKED` | Job claim | JPQL에 `SKIP LOCKED`가 없다. 동시 실행 테스트를 함께 둔다 |
 | DB 시계 기준 계산 | lease 시작·갱신(`now() + interval`), 만료 비교(`lease_until < now()`), 처리 시각이 지난 정리 대상 조회 | claim과 같은 DB 시계를 써야 서버마다 시계가 달라도 판정이 일치한다 |
 | `INSERT ... ON CONFLICT` | 정리 기록 등록(upsert) | JPQL로 쓸 수 없다 |
+| DB 고유 힌트·CTE·윈도우 함수 | (아직 없음) | JPQL·QueryDSL로 표현할 수 없다 |
 
 ```java
 /** claim과 같은 DB 시계로 lease를 늘린다. JPQL에 interval 계산이 없어 native를 쓴다. */

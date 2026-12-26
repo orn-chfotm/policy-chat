@@ -5,6 +5,7 @@
 //   result.json    cto 단계 hook만 작성
 const fs = require("fs");
 const path = require("path");
+const { loadConfig } = require("./project");
 
 const PROPOSAL_ROOT = "docs/reports/cto/proposals";
 const TYPES = ["doc", "tech", "harness", "structure"];
@@ -23,7 +24,9 @@ const PROTECTED = [
   /(^|\/)\.claude\//i,
 ];
 
-const isProtected = (p) => PROTECTED.some((re) => re.test(p));
+// 공통 보호 경로이거나 harness.config.json의 protectedDirs 아래인가. 설정이 잘못되면 오류를 던진다
+const isProtected = (root, p) =>
+  PROTECTED.some((re) => re.test(p)) || loadConfig(root).protectedDirs.some((d) => p.toLowerCase().startsWith(`${d.toLowerCase()}/`));
 const normalize = (p) => path.posix.normalize(String(p).replace(/\\/g, "/")).replace(/^\.\//, "");
 const hasText = (v) => typeof v === "string" && v.trim() !== "";
 const isId = (id) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(id || "");

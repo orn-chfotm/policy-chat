@@ -77,7 +77,7 @@ function validateApplied(block, ctx) {
   }
   if (block.status === "success") {
     for (const f of reported) {
-      if (isProtected(f) && !approvedFiles.has(f)) errors.push(`보호 경로 '${f}'를 수정했으면 그 승인 제안을 applied 또는 verifying에 적는다`);
+      if (isProtected(root, f) && !approvedFiles.has(f)) errors.push(`보호 경로 '${f}'를 수정했으면 그 승인 제안을 applied 또는 verifying에 적는다`);
     }
   }
   return errors;

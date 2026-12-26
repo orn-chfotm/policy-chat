@@ -78,9 +78,9 @@
 ## 규칙 3. 코드 이름과 기계가 읽는 문자열은 그대로 둔다
 
 이 문서의 대상이 아니다. 각 기존 규칙을 따른다.
-- 식별자, 파일·폴더 이름: 각 코드 폴더의 `.claude/rules/`
+- 식별자, 파일·폴더 이름: 각 코드 폴더의 규칙 문서
 - 테스트 이름: BE 테스트 메서드 이름(영어 camelCase)과 FE `describe`·`it` 문자열은 지금 방식 그대로 쓴다
-- 로그 메시지, 개발자용 예외 메시지(예: `fetchPosts failed: ${status}`), 사용자에게 보이는 `message`: 각 코드 폴더의 `.claude/rules/`
+- 로그 메시지, 개발자용 예외 메시지(예: `fetchPosts failed: ${status}`), 사용자에게 보이는 `message`: 각 코드 폴더의 규칙 문서
 - 도구 지시 주석: `eslint-disable-next-line ...`, `@ts-expect-error`, `@SuppressWarnings`
 - 커밋 메시지 prefix, 브랜치 이름
 - 도구가 생성한 파일(shadcn/ui 생성 파일 등)과 외부에서 가져온 코드의 주석

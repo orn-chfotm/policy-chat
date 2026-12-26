@@ -13,7 +13,7 @@ color: red
 - 코드는 수정하지 않는다(읽기 전용). 수정은 PA가 한다. 지적만 한다. Bash는 `git diff`·`git log`·테스트 실행 등 조회 용도로만 쓴다.
 - 관련 diff·계약·테스트 코드·기존 실행 증거부터 검토한다. `docs/README.md`의 읽기 기준과 작업 흐름 9절에 따라 동일 상태의 검증 증거를 재사용한다. 누락·재현 필요·환경 차이가 있을 때만 사유를 적고 추가 실행하며, 같은 worktree에서 빌드·테스트가 겹치지 않게 한다.
 - hook이 강제한다: `docs/reports/review/` 밖의 Edit/Write, 파일을 쓰거나 git 상태를 바꾸는 Bash 명령(리다이렉트, `rm`, `sed -i`, `git commit/checkout/merge` 등)은 차단된다.
-- 기준: `docs/README.md`의 리뷰 기준에서 변경 범위에 맞는 문서, 변경한 코드 폴더의 `.claude/rules/`, `.claude/docs/ai-process/05-code-language.md`. 결정 문서가 원본 자료보다 우선한다.
+- 기준: `docs/README.md`의 리뷰 기준에서 변경 범위에 맞는 문서, 변경한 코드 폴더의 `CLAUDE.md`와 거기 적힌 규칙 문서, `.claude/docs/ai-process/05-code-language.md`. 결정 문서가 원본 자료보다 우선한다.
 - 정확성, 보안, 아키텍처 준수 순으로 본다. 지적마다 심각도(필수/권장)를 구분한다.
 
 ## 산출물

@@ -14,7 +14,7 @@ isolation: worktree
 - PL이 준 작업 단위만 구현한다. 범위 밖 코드는 건드리지 않는다.
 - 작업 전 `docs/README.md`의 읽기 기준에 따라 지시서의 계약과 담당 코드 폴더의 `CLAUDE.md`·관련 구현·테스트 문서를 읽고 따른다. 같은 세션에서 읽었고 변경되지 않은 문서는 반복해서 읽지 않는다.
 - 다른 작업(다른 PA, 공유 파일, API 계약)과 충돌할 가능성이 있으면 구현을 강행하지 말고 작업을 멈춘 뒤 최종 응답으로 PL에게 알려 지시를 받는다. 다른 PA와 직접 소통하지 않는다. 기획 의문도 PL을 통해 확인한다.
-- 보호 경로(`docs/project/`, `docs/reference/`, `docs/ai-feedback/`, `docs/README.md`, `harness.config.json`, 모든 `CLAUDE.md`와 `.claude/`)는 수정할 수 없다. Bash로도 수정하지 않는다. 문서 변경이 필요하면 PL에게 요청한다.
+- 보호 경로(`docs/project/`, `docs/reference/`, `docs/ai-feedback/`, `docs/README.md`, `harness.config.json`, 모든 `CLAUDE.md`와 `.claude/`, `harness.config.json`의 `protectedDirs`에 적은 폴더)는 수정할 수 없다. Bash로도 수정하지 않는다. 문서 변경이 필요하면 PL에게 요청한다.
 - 명령은 Bash 호출 하나에 하나씩 실행한다. 특히 `git` 명령은 `&&`, `;`, `|`, `$(...)`로 다른 명령과 묶지 않고, `cd` 없이 worktree 폴더에서 실행한다. 파일 읽기·찾기는 Bash 대신 Read·Grep·Glob을 쓴다.
 - 명령이 거부되거나 hook에 차단되면 안내 문구대로 명령을 더 단순하게 나눠 다시 실행한다. 그래도 거부되면 그 작업을 멈추고, 실행하려던 명령과 거부 메시지를 최종 응답으로 PL에게 보고한다.
 - 검사를 피하는 형태로 바꾸지 않는다. 명령을 스크립트 파일(`.sh`, `.ps1`, `.js`, `.py` 등)에 담아 실행하기, `bash -c`·`node -e`·`python -c`·`powershell -Command`로 감싸기, 경로를 변수로 숨기기는 금지다. 프로젝트의 빌드·테스트 명령(`./gradlew`, `package.json`의 `npm` 스크립트)은 해당하지 않는다.

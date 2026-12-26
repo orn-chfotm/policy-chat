@@ -36,6 +36,7 @@
 ## 3. 연동
 
 - 발행 상태는 `GET /api/jobs/{id}`를 2.5초 간격에서 시작해 폴링한다. `SUCCESS`나 `FAILED`면 멈춘다.
+- 그 글 화면에 머무는 동안 진행 중이던 Job이 `SUCCESS`가 되면 "발행되었습니다." 알림을 한 번 띄운다. 다른 화면으로 옮겼거나 처음 열 때 이미 끝난 Job에는 띄우지 않는다. 실패는 알림 없이 진행 상태에 단계·오류·재시도로 보인다(2026-12-26 사용자 검수 요청).
 - 화면을 열거나 새로고침하면 `GET /api/posts/{id}/indexing-jobs`의 첫 번째 Job으로 진행·실패 상태를 보여준다.
 - 발행 버튼을 누를 때마다 새 `Idempotency-Key`를 만든다. 응답을 받지 못해 다시 보낼 때는 같은 키를 쓴다.
 - 동시 편집 충돌은 서버가 감지한다([database/postgresql/01-data-model](../database/postgresql/01-data-model.md) 3절).

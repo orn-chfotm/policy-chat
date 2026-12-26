@@ -1,9 +1,6 @@
 package com.easypolicy.indexing.repository;
 
-import static com.easypolicy.indexing.domain.QIndexCleanup.indexCleanup;
-
 import com.easypolicy.indexing.dto.CleanupTarget;
-import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.util.List;
@@ -13,11 +10,9 @@ import org.springframework.stereotype.Repository;
 public class IndexCleanupQueryRepositoryImpl implements IndexCleanupQueryRepository {
 
     private final EntityManager entityManager;
-    private final JPAQueryFactory queryFactory;
 
     public IndexCleanupQueryRepositoryImpl(EntityManager entityManager) {
         this.entityManager = entityManager;
-        this.queryFactory = new JPAQueryFactory(entityManager);
     }
 
     /** upsert({@code ON CONFLICT})와 DB 시계 계산이 JPQL로 표현되지 않아 native query를 쓴다. */
@@ -43,14 +38,5 @@ public class IndexCleanupQueryRepositoryImpl implements IndexCleanupQueryReposit
             Object[] columns = (Object[]) row;
             return new CleanupTarget(((Number) columns[0]).longValue(), ((Number) columns[1]).longValue());
         }).toList();
-    }
-
-    @Override
-    public void delete(Long postId) {
-        entityManager.flush();
-        queryFactory.delete(indexCleanup)
-                .where(indexCleanup.postId.eq(postId))
-                .execute();
-        entityManager.clear();
     }
 }

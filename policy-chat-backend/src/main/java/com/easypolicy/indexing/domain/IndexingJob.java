@@ -95,6 +95,20 @@ public class IndexingJob extends BaseTimeEntity {
         this.leaseUntil = null;
     }
 
+    /**
+     * 실행 횟수를 다 쓴 작업을 실패로 끝내고 원인을 기록한다. 대기·실행·검증 중인 작업만 끝낼 수 있다.
+     *
+     * @throws ApplicationException {@code INDEXING_JOB_NOT_IN_PROGRESS}: 이미 끝난 작업일 때
+     */
+    public void failExhausted(String error) {
+        if (state != IndexingJobState.QUEUED && state != IndexingJobState.RUNNING
+                && state != IndexingJobState.VERIFYING) {
+            throw new ApplicationException(IndexingExceptionCode.INDEXING_JOB_NOT_IN_PROGRESS);
+        }
+        this.state = IndexingJobState.FAILED;
+        this.error = error;
+    }
+
     public Long getId() {
         return id;
     }

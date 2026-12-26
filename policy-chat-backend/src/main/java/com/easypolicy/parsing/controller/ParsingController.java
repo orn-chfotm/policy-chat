@@ -83,8 +83,8 @@ public class ParsingController {
     @Operation(summary = "파일 삭제", description = "올린 파일과 추출 작업을 지운다. 이 파일을 출처로 쓰는 청크가 있으면 지울 수 없다.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "삭제 성공"),
-            @ApiResponse(responseCode = "404", description = "`POST_NOT_FOUND`: 게시글이 없다. "
-                    + "`POST_FILE_NOT_FOUND`: 이 게시글의 파일이 아니다.",
+            @ApiResponse(responseCode = "404", description = "`POST_FILE_DELETE_FAILED`: 게시글이 없거나 "
+                    + "이 게시글의 파일이 아니다(이미 삭제됨 포함).",
                     content = @Content(schema = @Schema(implementation = FailResponse.class))),
             @ApiResponse(responseCode = "409", description = "`POST_NOT_DRAFT`: 작성 중인 게시글이 아니다. "
                     + "`POST_PARSING_IN_PROGRESS`: 텍스트 추출이 끝나지 않았다. "

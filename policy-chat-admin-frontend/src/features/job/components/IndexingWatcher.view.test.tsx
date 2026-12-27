@@ -155,3 +155,41 @@ it('저장된 값이 깨져 있으면 빈 목록으로 본다', async () => {
   await wait(5000);
   expect(fetchJob).not.toHaveBeenCalled();
 });
+
+it('404를 받은 글만 조용히 빼고 다른 글의 감시는 계속한다(지운 글의 Job)', async () => {
+  registerWatch(entry({ postId: 1, jobId: 7 }));
+  registerWatch(entry({ postId: 2, jobId: 8, title: '복무 규정' }));
+  fetchJob.mockImplementation(async (jobId) => {
+    if (jobId === 7) {
+      throw new AxiosError('', '', undefined, undefined, {
+        data: { code: 'JOB_NOT_FOUND', message: '없음', details: [] }, status: 404,
+      } as AxiosResponse);
+    }
+    return job('SUCCESS', { jobId: 8, postId: 2 });
+  });
+  mount();
+  await wait(2600);
+  expect(stored()).toEqual([]);
+  expect(notices()).toEqual([{ message: "[인사] '복무 규정' 글이 발행되었습니다.", kind: 'info' }]);
+});
+
+it('R10-1: 캐시의 Job이 끝났고 jobId가 항목과 다르면 항목을 알림 없이 뺀다', async () => {
+  // X(7) 항목이 남은 채, 같은 글의 최근 Job이 Y(9)로 이미 끝나 있다
+  registerWatch(entry({ postId: 1, jobId: 7 }));
+  fetchJob.mockResolvedValue(job('SUCCESS', { jobId: 9 }));
+  mount();
+  await wait(2600);
+  expect(stored()).toEqual([]);
+  expect(notices()).toEqual([]);
+  await wait(10_000);
+  expect(fetchJob).toHaveBeenCalledTimes(1);
+});
+
+it('R10-1: 캐시의 Job이 아직 진행 중이면 항목을 빼지 않는다', async () => {
+  registerWatch(entry({ postId: 1, jobId: 7 }));
+  fetchJob.mockResolvedValue(job('RUNNING', { jobId: 9 }));
+  mount();
+  await wait(2600);
+  expect(stored()).toHaveLength(1);
+  expect(notices()).toEqual([]);
+});

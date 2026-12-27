@@ -36,7 +36,7 @@ class PostDeleteApiTest extends PostDeleteTestSupport {
 
         getJson("/api/posts/{id}", postId).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("POST_NOT_FOUND"));
-        assertThat(rowsOf(postId)).isEqualTo(noRows());
+        assertThat(rowsOf(postId)).isEqualTo(noRowsWithCleanups(1));
     }
 
     @Test
@@ -162,7 +162,7 @@ class PostDeleteApiTest extends PostDeleteTestSupport {
 
         deletePost(target).andExpect(status().isNoContent());
 
-        assertThat(rowsOf(target)).isEqualTo(noRows());
+        assertThat(rowsOf(target)).isEqualTo(noRowsWithCleanups(1));
         assertThat(rowsOf(sibling)).isEqualTo(siblingBefore);
         assertThat(rowsOf(otherBoardPost)).isEqualTo(otherBefore);
     }

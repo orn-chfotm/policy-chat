@@ -88,9 +88,19 @@ abstract class PostDeleteTestSupport extends IndexingWorkerTestSupport {
         return rows;
     }
 
+    /** 색인 Job이 없던 글의 삭제 뒤 기대값. 정리 기록도 0건이다. */
     protected static Map<String, Integer> noRows() {
+        return noRowsWithCleanups(0);
+    }
+
+    /**
+     * 삭제 뒤 기대값. 글에 딸린 행은 모두 0건이고, 정리 기록은 남기는 것이 계약(D-32)이므로 지정한 건수다.
+     * 색인 Job이 있던 글은 1건, 없던 글은 0건이다.
+     */
+    protected static Map<String, Integer> noRowsWithCleanups(int cleanups) {
         Map<String, Integer> rows = new LinkedHashMap<>();
         POST_TABLES.forEach(table -> rows.put(table, 0));
+        rows.put("index_cleanups", cleanups);
         return rows;
     }
 

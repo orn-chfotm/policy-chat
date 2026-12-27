@@ -60,7 +60,7 @@ class PostDeleteConcurrencyTest extends PostDeleteTestSupport {
             int retried = statusOf(results.get(1));
             if (deleted == 204) {
                 assertThat(retried).isEqualTo(404);
-                assertThat(rowsOf(postId)).isEqualTo(noRows());
+                assertThat(rowsOf(postId)).isEqualTo(noRowsWithCleanups(1));
                 assertThat(countJobs(boardId)).isZero();
             } else {
                 assertThat(deleted).isEqualTo(409);
@@ -85,7 +85,7 @@ class PostDeleteConcurrencyTest extends PostDeleteTestSupport {
         assertThat(List.of(statusOf(results.get(0)), statusOf(results.get(1)))).containsExactlyInAnyOrder(204, 404);
         ResultActions failed = statusOf(results.get(0)) == 404 ? results.get(0) : results.get(1);
         failed.andExpect(jsonPath("$.code").value("POST_DELETE_FAILED"));
-        assertThat(rowsOf(postId)).isEqualTo(noRows());
+        assertThat(rowsOf(postId)).isEqualTo(noRowsWithCleanups(1));
     }
 
     @Test

@@ -2,27 +2,27 @@
 
 > 근거: 기술서 v6.0 §08, §09, §11, §14, §15
 
-기술서가 정한 것은 테이블, 핵심 컬럼, 제약이다. 상태 값과 길이는 [결정 D-15](../../overview/03-decisions.md)를 따르고, 구현한 컬럼은 마이그레이션 SQL이 기준이다. `indexing_jobs`, `index_cleanups`, `audit_logs`와 `post_chunk_sources.bbox`는 아직 만들지 않았다. 쓰는 기능을 만들 때 추가한다. `published_by`는 사용자 결정으로 추가했다([overview/03-decisions](../../overview/03-decisions.md) D-04). PK는 `Long` IDENTITY, 생성/수정 시각은 `BaseTimeEntity`로 공통 상속한다([Entity 규칙](../../../../policy-chat-backend/.claude/rules/persistence/02-entity.md)). 마이그레이션은 Flyway OSS의 SQL migrate를 쓴다.
+기술서가 정한 것은 테이블, 핵심 컬럼, 제약이다. 상태 값과 길이는 [결정 D-15](../../overview/03-decisions.md)를 따르고, 구현한 컬럼은 마이그레이션 SQL이 기준이다. `audit_logs`와 `post_chunk_sources.bbox`는 아직 만들지 않았다. 쓰는 기능을 만들 때 추가한다. `published_by`는 사용자 결정으로 추가했다([overview/03-decisions](../../overview/03-decisions.md) D-04). PK는 `Long` IDENTITY, 생성/수정 시각은 `BaseTimeEntity`로 공통 상속한다([Entity 규칙](../../../../policy-chat-backend/.claude/rules/persistence/02-entity.md)). 마이그레이션은 Flyway OSS의 SQL migrate를 쓴다.
 
 ## 1. 테이블
 
 | 테이블 | 핵심 컬럼 및 제약 |
 |---|---|
 | `boards` | `board_id` PK, `name`, `active_post_id`(nullable), `status`. 활성 글은 같은 board 소속이어야 하는 FK |
-| `posts` | `post_id` PK, `board_id` FK, `source_post_id`(nullable), `title`, `status`, `created_by/at`, `approved_by/at`, `published_by/at`, `updated_at`. 사용자 식별이 없는 동안 `*_by`는 비워 둔다(nullable). `published_at`은 가장 최근에 발행된 시각이며 재발행하면 새 시각으로 바꾼다. 이전 발행 기록은 `indexing_jobs`에 남는다 |
+| `posts` | `post_id` PK, `board_id` FK, `source_post_id`(nullable, 원본 글을 지우면 null. `ON DELETE SET NULL`), `title`, `status`, `created_by/at`, `approved_by/at`, `published_by/at`, `updated_at`. 사용자 식별이 없는 동안 `*_by`는 비워 둔다(nullable). `published_at`은 가장 최근에 발행된 시각이며 재발행하면 새 시각으로 바꾼다. 이전 발행 기록은 `indexing_jobs`에 남는다 |
 | `post_files` | `file_id` PK, `post_id` FK, `storage_key`, `original_name`, `mime`, `sha256`, `page_count`. 복제 시 불변 blob 공유 가능 |
 | `post_chunks` | `chunk_id` PK, `post_id`, `parent_id`(nullable), `sort_order`, `type`, `title`, `content`, `clause_no`, `effective_from/to`. 트리 순환 방지 |
 | `post_chunk_sources` | `chunk_id`, `file_id`(nullable), `page_start/end`, `bbox`, `source_kind`(`PDF`/`MANUAL`). 같은 post만 참조 |
 | `chunk_relations` | `source_chunk_id`, `target_chunk_id`, `relation_type`(`COMMON`/`EXCEPTION`/`REFERENCE`). 같은 post 내 관계. 관리자가 청킹 화면에서 연결한다. 버전 관리 용도가 아니다 |
 | `parse_jobs` | `job_id`, `post_id`, `file_id`, `state`, `attempt`, `error`. PDF 파싱 결과는 DRAFT에 반영 |
 | `indexing_jobs` | `job_id`, `board_id`, `post_id`, `idempotency_key`, `state`, `attempt`, `owner`, `lease_until`, `fence`, `model_profile`, `total/processed/error`. 요청 시각은 `parse_jobs`처럼 `created_at`이다 |
-| `index_cleanups` | `post_id` PK, `board_id`, `due_at`. ES에서 지울 글의 기록. 지우면 행도 지운다 |
+| `index_cleanups` | `post_id` PK, `board_id` FK(`boards`), `due_at`. ES에서 지울 글의 기록. 지우면 행도 지운다. 글을 지운 뒤에도 남아야 하므로 `posts`를 참조하지 않는다(D-32) |
 | `board_permissions` | `board_id`, `subject`, `permission`. 사용자 식별을 도입할 때 만든다 |
 | `audit_logs` | 행위자/대상/시간/결과. 원문·질문 본문은 저장하지 않음 |
 
 ### 색인 테이블
 
-새 마이그레이션으로 아래와 같이 만든다.
+V2에서 아래와 같이 만들었다. `index_cleanups`의 FK는 V3에서 바꿨다(아래).
 
 ```sql
 create table indexing_jobs (
@@ -62,6 +62,15 @@ create table index_cleanups (
 - `attempt`는 Worker가 Job을 가져간 횟수다. 관리자가 재시도하면 0으로 되돌린다. `parse_jobs`는 되돌리지 않지만, 색인은 횟수 제한이 있어 되돌려야 다시 실행된다.
 - 쓰는 방법은 [backend/03-indexing-and-publication](../../backend/03-indexing-and-publication.md) 5~7절에 있다.
 
+### 게시글 삭제 마이그레이션 (V3)
+
+```sql
+alter table index_cleanups drop constraint index_cleanups_board_id_post_id_fkey;
+alter table index_cleanups add constraint fk_index_cleanups_board foreign key (board_id) references boards (board_id);
+alter table posts drop constraint posts_source_post_id_fkey;
+alter table posts add constraint fk_posts_source_post foreign key (source_post_id) references posts (post_id) on delete set null;
+```
+
 ## 2. 상태 값
 
 ### `posts.status`
@@ -78,6 +87,8 @@ DRAFT ──승인──▶ APPROVED ──색인 성공·활성──▶ PUBLIS
 | `APPROVED` | 내용 동결 |
 | `PUBLISHED` | 색인 성공·활성. 게시판별 1개 또는 없음 |
 | `ARCHIVED` | 과거 글 보존. 내용을 고치지 않고 다시 발행할 수 있다 |
+
+발행 중이 아니고 색인·추출이 진행 중이 아닌 글은 `DRAFT`·`APPROVED`·`ARCHIVED` 어느 상태에서든 삭제할 수 있다(D-32). 삭제는 상태가 아니라 행을 지우는 것이다(6절).
 
 ### `indexing_jobs.state`
 
@@ -117,10 +128,29 @@ PENDING → RUNNING → SUCCEEDED 또는 FAILED
 
 - 새 `post_id`와 모든 새 `chunk_id`를 발급한다.
 - 부모 ID·관계·출처 연결을 새 ID로 재매핑한다.
-- `source_post_id`는 선택적으로 기록한다.
+- `source_post_id`는 선택적으로 기록한다. 원본 글을 지우면 DB가 null로 비운다(`ON DELETE SET NULL`, V3). 복제본의 다른 컬럼과 `updated_at`은 바뀌지 않는다.
 - 원본 blob은 불변 `storage_key`로 공유할 수 있다. `post_files` 행은 새로 만들어 연결한다.
 - 다른 글의 원본·청크를 수정하거나 삭제하지 않는다. 복제 후 이전 글의 변경은 새 글에 반영되지 않는다.
+- 원본 글을 지워도 복제본은 남는다. 같은 `storage_key`를 쓰는 원본 파일은 마지막 `post_files` 행이 지워질 때 지운다(6절).
 
 ## 5. 만들지 않는 테이블
 
 version, revision, delta, generation 관련 테이블과 청크 변경 이력 테이블은 두지 않는다([overview/01-overview](../../overview/01-overview.md) 3절).
+
+## 6. 게시글 삭제 (D-32)
+
+완전 삭제다. 휴지통·복원은 없다. 한 트랜잭션에서 아래 순서로 처리한다. 잠금 순서는 다른 트랜잭션과 같은 게시판 → 작업 → 게시글 → 정리 기록이다.
+
+1. 글의 `board_id`를 Entity를 올리지 않고 조회한다. 없으면 404.
+2. 게시판 행을 잠근다. 발행 요청·재시도·발행 전환·게시판 상태 변경·같은 게시판의 다른 삭제와 차례로 실행된다.
+3. `active_post_id`가 이 글이면 409.
+4. 이 글의 색인 Job이 진행 중이면 409. 진행 중 Job은 게시판을 잠그는 발행 요청·재시도로만 생기므로 이 검사 뒤에 새로 생기지 않는다. 끝난 색인 Job을 지운다.
+5. 게시글 행을 잠근다. 없으면 404(1과 2 사이에 다른 삭제가 끝난 경우). 복제·편집·업로드·추출 결과 저장과 차례로 실행된다.
+6. 추출 Job이 대기·진행 중이면 409. 추출 Job을 지운다.
+7. 출처 → 연관 → 청크 → 파일 기록 순서로 지운다. 지운 파일 기록의 `storage_key`마다 다른 `post_files` 행이 남아 있는지 확인하고, 없는 것만 커밋 뒤에 지운다.
+8. 게시글 행을 지운다. 이 글을 `source_post_id`로 가리키는 복제본은 남기고 그 값만 비운다(1절).
+9. ES 정리 기록은 [색인과 발행](../../backend/03-indexing-and-publication.md) 7절을 따른다.
+10. 커밋 뒤 7에서 고른 원본 파일을 지운다. 실패하면 WARN 로그(`storage_key`만)를 남기고 다음 파일을 지운다.
+
+- 복제 중인 원본을 지우면 5에서 복제가 끝나기를 기다린다. 복제가 먼저 끝나면 복제본과 공유 원본이 남고, 삭제가 먼저 끝나면 복제는 404 `POST_NOT_FOUND`다.
+- 원본 글 삭제와 복제본의 파일 삭제(`DELETE /api/posts/{postId}/files/{fileId}`)가 겹치면 서로 상대의 행을 보고 둘 다 원본 파일을 남길 수 있다. 파일이 남는 쪽이라 허용한다. 남은 파일을 찾아 지우는 작업은 없다.

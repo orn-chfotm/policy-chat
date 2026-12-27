@@ -1,6 +1,6 @@
 # 기술서와 달라진 결정
 
-> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20~D-29는 2026-12-24, D-30부터 2026-12-26). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
+> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20~D-29는 2026-12-24, D-30~D-31은 2026-12-26, D-32부터 2026-12-27). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
 
 | ID | 결정 | 기술서 v6.0 | 영향 |
 |---|---|---|---|
@@ -35,3 +35,5 @@
 | D-29 | 임베딩 입력 한도는 8,192토큰이다. Ollama 기본값(2,048토큰) 대신 모델의 원래 한도를 쓴다 | 값 없음 | [ai/ollama/01-models](../ai/ollama/01-models.md) 3절 |
 | D-30 | Repository는 JPA 기본 기능(`findById`·`save`·`deleteById`·파생 쿼리·엔티티 메서드 + dirty checking)을 1순위로 쓴다. 직접 쿼리(`@Query`·QueryDSL)는 복잡한 조회 조건, 1:N의 N+1 개선, JOIN·SELECT 직접 명시, 여러 행 벌크 수정, 동시성 제어용 조건부 update·잠금, 동시에 지워질 수 있는 행의 멱등 삭제, DB 전용 문법(native)일 때만 쓴다. 직접 쿼리 중 조건이 고정이면 `@Query`, 동적이거나 조건 식을 재사용하면 QueryDSL(`where` 다중 파라미터 또는 `BooleanBuilder`)을 쓴다(2026-12-26 개정) | 쿼리 작성 방식 없음 | [BE Repository 규칙](../../../policy-chat-backend/.claude/rules/persistence/01-repository.md) |
 | D-31 | 사용자 API의 수정·삭제 대상이 없으면(조회 결과 없음, 영향 행 0건) 0건으로 넘기지 않고 `ApplicationException`으로 `FailResponse`를 돌려준다. 코드는 `<DOMAIN>_UPDATE_FAILED`·`<DOMAIN>_DELETE_FAILED`, 상태는 404, 화면은 message를 오류 알림으로 보여준다. 색인 Worker 내부의 0건(소유권 상실, 멱등 삭제)은 정상 신호라 예외로 바꾸지 않는다(2026-12-26) | 처리 방식 없음 | [BE Repository 규칙](../../../policy-chat-backend/.claude/rules/persistence/01-repository.md) 6절, [예외](../../../policy-chat-backend/.claude/rules/exception/01-exception.md) |
+| D-32 | 게시글을 완전 삭제할 수 있다. 발행 중인 글, 그 글의 색인 Job이 진행 중인 글, 텍스트 추출이 대기·진행 중인 글은 409로 막고 나머지(`DRAFT`·`APPROVED`·`ARCHIVED`)는 지운다. 청크·출처·연관·파일 기록·추출 Job·색인 Job을 함께 지우고, 다른 글이 쓰지 않는 원본 PDF는 커밋 뒤 지운다. 이 글을 복제한 글은 남기고 원본 표시(`source_post_id`)만 비운다. 지운 과거 글은 다시 발행할 수 없다(D-08). 커밋 뒤 파일·ES 정리가 실패해도 성공으로 응답하고 서버 로그만 남긴다. 휴지통·복원은 두지 않는다 | 삭제 기능 없음 | [backend/01-api-contract](../backend/01-api-contract.md), [database/postgresql/01-data-model](../database/postgresql/01-data-model.md) 6절, [frontend/01-admin](../frontend/01-admin.md) |
+| D-33 | 게시글 복제는 확인을 받은 뒤 실행한다. 제목 "'<제목>' 글을 새 게시글로 복제할까요?", 설명 "제목, 파일, 청크를 그대로 가진 작성 중 글을 만들고 편집 화면으로 이동합니다. 원본 글은 바뀌지 않습니다.", 확인 버튼 "복제" | 없음 | [frontend/01-admin](../frontend/01-admin.md) |

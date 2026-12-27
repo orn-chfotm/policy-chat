@@ -49,7 +49,7 @@
    - 기존 저장소: 통합 브랜치가 없으면 안정 브랜치에서 만든다. 통합 브랜치에서 `develop-harness`를 만들어 커밋하고, 리뷰를 통과한 뒤 병합한다. 통합 브랜치에 바로 커밋하면 hook이 차단한다.
 6. 새 세션에서 역할을 한 번 호출해 `docs/reports/steps/<role>/`에 기록이 남는지 확인한다.
 
-Node.js와 git이 필요하다. Windows에서는 `git config core.longpaths true`를 실행한다([이유](02-workflow.md)). 디자인 시안 캡처는 Windows의 Edge·Chrome 경로만 찾는다(`.claude/hooks/steps/design.js`).
+Node.js와 git이 필요하다. Windows에서는 `git config core.longpaths true`를 실행한다([이유](02-workflow.md)). 디자인 시안 캡처는 Windows와 macOS의 Edge·Chrome 기본 설치 경로만 찾는다(Edge 우선, `.claude/hooks/steps/design.js`).
 
 ## 3. git에 올리지 않는 폴더
 

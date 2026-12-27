@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 텍스트 추출 작업의 상태를 짧은 트랜잭션으로 바꾼다. 추출은 이 트랜잭션 밖에서 한다. */
@@ -81,7 +82,7 @@ public class ParseJobService implements ParsingStatusChecker, ParsingJobEraser {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     public void deleteAll(Long postId) {
         parseJobRepository.deleteAllByPostId(postId);
     }

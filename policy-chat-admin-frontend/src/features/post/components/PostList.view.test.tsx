@@ -26,7 +26,7 @@ it('모든 행에 삭제 버튼이 있고, 복제 버튼 바로 옆에 둔다', 
 
 it('발행 중인 행의 삭제만 비활성이다', () => {
   render(<PostListView posts={[post(1, '가', 'APPROVED'), post(2, '나', 'PUBLISHED')]} emptyMessage="없음" />);
-  const [first, second] = screen.getAllByRole('listitem');
+  const [first, second] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement];
   expect(within(first).getByRole('button', { name: '가 삭제' }).getAttribute('aria-disabled')).toBeNull();
   expect(within(second).getByRole('button', { name: /나 삭제/ }).getAttribute('aria-disabled')).toBe('true');
 });

@@ -43,14 +43,14 @@ beforeEach(() => {
 
 it('읽기 전용 글은 헤더에서 복제 버튼 바로 옆에 삭제 버튼이 있다', () => {
   render(<Page current={post('APPROVED')} />);
-  const header = screen.getByRole('banner');
+  const header = screen.getByRole('navigation', { name: '현재 위치' }).parentElement as HTMLElement;
   const names = within(header).getAllByRole('button').map((button) => button.getAttribute('aria-label'));
   expect(names.indexOf('휴가 규정 삭제') - names.indexOf('휴가 규정 복제')).toBe(1);
 });
 
 it('복제 버튼이 없는 DRAFT는 그 자리에 삭제 버튼만 있다', () => {
   render(<Page current={post('DRAFT')} />);
-  const header = screen.getByRole('banner');
+  const header = screen.getByRole('navigation', { name: '현재 위치' }).parentElement as HTMLElement;
   expect(within(header).getByRole('button', { name: '휴가 규정 삭제' })).toBeTruthy();
   expect(within(header).queryByRole('button', { name: '휴가 규정 복제' })).toBeNull();
 });

@@ -1,0 +1,14 @@
+{
+  "type": "doc",
+  "title": "기존 파일 삭제 API도 커밋 뒤 원본 파일 삭제가 실패하면 204와 WARN 로그로 처리한다",
+  "reason": "지금 DELETE /api/posts/{postId}/files/{fileId}는 DB에서 파일 기록을 지우고 커밋한 뒤 원본을 지우다 실패하면 500을 돌려준다. 화면은 실패로 보이지만 DB는 이미 지워져, 관리자가 다시 누르면 404 POST_FILE_DELETE_FAILED를 받는다. 사용자가 게시글 삭제에서 같은 상황을 '알리지 않고 204 + 서버 로그'로 정했으므로(Q-6), 같은 저장소 삭제를 쓰는 파일 삭제도 맞추는 것이 일관된다. 기존 API의 동작이 바뀌므로 따로 승인을 받는다.",
+  "evidence": "[코드] ParsingService.removeFile: parseJobService.removeFile(postId, fileId).ifPresent(postFileStorage::delete). ParseJobService.removeFile은 @Transactional이라 반환 시 커밋된다. PostFileStorage.delete는 IOException을 UncheckedIOException으로 던지고, GlobalExceptionHandler가 500으로 바꾼다. 같은 delete를 업로드 실패 정리(ParsingService.upload의 catch, PostFileStorage.store의 catch)에서도 부르는데, 여기서 delete가 실패하면 원래 예외 대신 UncheckedIOException이 올라가 원래 오류(예: 409 POST_FILE_COUNT_EXCEEDED)가 500으로 바뀐다. [문서] API 계약 2절은 파일 삭제를 204로만 적고 실패 처리는 없다.",
+  "change": "1. 코드(PL): 저장소 파일 삭제가 '정리'인 곳(파일 삭제 API의 커밋 뒤, 업로드 실패 정리, 게시글 삭제의 커밋 뒤)은 실패를 잡아 WARN 로그(storage_key와 예외 종류만)를 남기고 계속한다. 방법은 PostFileStorage에 실패를 던지지 않는 메서드(예: deleteQuietly)를 두거나 호출하는 쪽에서 잡는 것 중 PL이 정한다. 업로드 실패 정리에서는 원래 예외를 그대로 던진다.\n\n2. docs/project/backend/01-api-contract.md '구현한 API의 계약'의 '- 파일은 그 파일을 출처로 쓰는 청크가 있거나 추출이 끝나지 않았으면 지울 수 없다. 복제한 글이 같은 원본을 쓰면 저장된 원본은 남긴다.' 끝에 추가: ' 기록을 지운 뒤 원본 파일을 지우지 못해도 `204`이며 서버에 WARN 로그(`storage_key`만)를 남긴다(게시글 삭제와 같다).'\n\n효과 확인(구현 단계, PL): 저장소 삭제가 실패하도록 만든 테스트에서 파일 삭제가 204이고 DB 행이 지워졌는지, 업로드 정리 실패 시 원래 오류 코드가 그대로인지 확인한다.",
+  "files": [
+    "docs/project/backend/01-api-contract.md"
+  ],
+  "recommendation": "반영한다. 게시글 삭제와 같은 저장소 정리 코드를 쓰므로 이번 작업에서 함께 고치는 비용이 작고, DB가 이미 바뀐 요청을 실패로 보여주는 문제가 없어진다.",
+  "alternatives": "A. 파일 삭제도 204 + WARN(추천)\n- 장점: 게시글 삭제와 같은 규칙이다. 화면이 실제 결과(DB에서 지워짐)와 맞는다.\n- 단점: 남은 원본 파일을 관리자가 알 수 없다(게시글 삭제와 같은 한계).\n\nB. 지금처럼 500으로 둔다\n- 장점: 변경이 없다.\n- 단점: DB는 지워졌는데 실패로 보이고, 다시 누르면 404다. 업로드 정리 실패가 원래 오류를 가린다.\n\nC. 파일 삭제만 이번 작업에서 빼고 따로 고친다\n- 장점: 이번 작업 범위가 작다.\n- 단점: 같은 저장소 정리 코드를 두 번 손댄다.",
+  "ifRejected": "게시글 삭제만 204 + WARN으로 만들고 파일 삭제와 업로드 정리는 지금 동작(500)을 유지한다.",
+  "blocking": false
+}

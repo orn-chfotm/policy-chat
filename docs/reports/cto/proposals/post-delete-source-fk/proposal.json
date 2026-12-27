@@ -1,0 +1,14 @@
+{
+  "type": "doc",
+  "title": "원본 글을 지우면 복제본의 source_post_id를 DB가 비우게 한다(ON DELETE SET NULL)",
+  "reason": "사용자가 Q-3에서 '복제본은 그대로 두고 source_post_id만 null로 비운 뒤 삭제'로 정했다. 지금 posts.source_post_id → posts FK는 ON DELETE 동작이 없어, 복제본이 있는 원본을 지우면 FK 위반이 난다. 비우는 방법(코드의 벌크 update 또는 FK의 ON DELETE SET NULL)을 정해야 한다.",
+  "evidence": "[코드] V1: source_post_id bigint references posts (post_id), 로컬 DB의 이름은 posts_source_post_id_fkey(pg_constraint로 확인). 편집 충돌 검사(Post.requireUnchangedSince)가 posts.updated_at을 비교한다. BE Repository 규칙(persistence/01-repository.md 핵심 규칙 9)은 벌크 update에서 updatedAt을 직접 set하라고 한다. 복제본은 원본과 같은 게시판이고 상태는 DRAFT·APPROVED·PUBLISHED·ARCHIVED 어느 것이든 될 수 있다. 복제는 원본 글을 잠근 채 새 글을 insert하므로, 삭제가 원본 글을 잠근 뒤에 실행하는 문장은 그 전에 커밋된 복제본을 본다(READ COMMITTED). 복제본 행을 잠그는 다른 트랜잭션(복제본의 편집·승인·복제·추출 결과 저장)은 원본 글이나 게시판을 기다리지 않으므로 교착이 없다. 복제본의 발행 전환은 게시판을 먼저 잠가 삭제와 차례로 실행된다.",
+  "change": "1. 마이그레이션 V3__delete_post.sql(PL이 작성. post-delete-es-cleanup도 승인되면 같은 파일)\n\n-- 원본 글을 지우면 복제본의 원본 표시를 비운다. 복제본의 updated_at은 바꾸지 않는다(D-32)\nalter table posts drop constraint posts_source_post_id_fkey;\nalter table posts add constraint fk_posts_source_post foreign key (source_post_id) references posts (post_id) on delete set null;\n\n2. 삭제 코드는 복제본을 읽거나 고치지 않는다.\n\n3. docs/project/database/postgresql/01-data-model.md\n- 1절 `posts` 행의 '`source_post_id`(nullable)'를 '`source_post_id`(nullable, 원본 글을 지우면 null. `ON DELETE SET NULL`)'로 바꾼다.\n- 4절 '- `source_post_id`는 선택적으로 기록한다.'를 '- `source_post_id`는 선택적으로 기록한다. 원본 글을 지우면 DB가 null로 비운다(`ON DELETE SET NULL`, V3). 복제본의 다른 컬럼과 `updated_at`은 바뀌지 않는다.'로 바꾼다.\n- '### 게시글 삭제 마이그레이션 (V3)' SQL 블록(post-delete-es-cleanup이 승인되지 않으면 이 제목으로 새로 만든다)에 위 2줄을 넣는다.\n\n효과 확인(구현 단계, PL): 복제본이 있는 원본을 지운 뒤 복제본의 source_post_id가 null이고 updated_at이 그대로인지, 원본 삭제와 복제를 겹쳐 실행해 먼저 커밋된 복제본도 null이 되는지 테스트한다.",
+  "files": [
+    "docs/project/database/postgresql/01-data-model.md"
+  ],
+  "recommendation": "②안(ON DELETE SET NULL)을 쓴다. 원본을 지울 때 복제본을 편집 중인 관리자가 '다른 곳에서 먼저 수정했습니다'(409) 충돌을 받지 않고, 쿼리를 추가하지 않는다. C-3(post-delete-es-cleanup)과 같은 V3에 넣을 수 있어 마이그레이션 수는 늘지 않는다.",
+  "alternatives": "① 삭제 트랜잭션에서 벌크 update: update posts set source_post_id = null where source_post_id = :postId\n- 장점: DB 규칙이 바뀌지 않고 동작이 코드에 보인다.\n- 단점: BE 규칙 9대로 updatedAt을 함께 바꾸면, 그 복제본을 편집 중인 관리자의 다음 저장이 409 POST_EDIT_CONFLICT가 된다. updatedAt을 바꾸지 않으면 규칙의 예외를 만들어야 한다. 승인으로 동결된 복제본의 행도 코드가 고치게 된다. 원본 잠금 뒤에 실행해야 한다는 순서 제약이 코드에 생긴다.\n\n② FK를 ON DELETE SET NULL로 바꾼다(추천).\n- 장점: updated_at이 바뀌지 않는다. DELETE 문을 실행하는 시점에 DB가 처리하므로 그 전에 커밋된 복제본도 빠지지 않는다. 쿼리가 늘지 않는다.\n- 단점: 동작이 코드에 보이지 않는다(데이터 모델 문서에 적는다). 삭제 트랜잭션이 복제본을 영속성 컨텍스트에 올려 두면 옛 값을 보게 된다(삭제는 복제본을 읽지 않는다).\n\n③ 모든 자식 FK를 ON DELETE CASCADE로 바꿔 글 행 하나만 지운다.\n- 장점: 삭제 코드가 가장 짧다.\n- 단점: 실수로 글을 지우면 모든 행이 조용히 사라진다. 지운 storage_key를 모으기 어렵고 잠금 순서가 DB 내부로 숨는다. 추천하지 않는다.",
+  "ifRejected": "①안으로 정하면 BE Repository 규칙 9(updatedAt 직접 set)의 예외 여부도 함께 정해야 한다. 아무것도 정하지 않으면 복제본이 있는 원본은 FK 위반(500)으로 지울 수 없다.",
+  "blocking": true
+}

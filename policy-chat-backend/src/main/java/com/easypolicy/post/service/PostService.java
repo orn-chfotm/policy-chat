@@ -13,6 +13,7 @@ import com.easypolicy.post.dto.PostResponse;
 import com.easypolicy.post.dto.PostTitleRequest;
 import com.easypolicy.post.repository.PostRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,8 @@ public class PostService {
     private final ChunkService chunkService;
     private final BoardService boardService;
     private final ParsingStatusChecker parsingStatusChecker;
+    private final ParsingJobEraser parsingJobEraser;
+    private final PostIndexingRecords postIndexingRecords;
 
     /**
      * 파일과 청크가 없는 {@code DRAFT} 게시글을 만든다.
@@ -160,6 +163,43 @@ public class PostService {
         chunkService.requireComplete(postId);
         post.approve(Instant.now());
         return PostResponse.from(postRepository.saveAndFlush(post));
+    }
+
+    /**
+     * 게시글과 딸린 행을 모두 지운다. 게시판 → 색인 Job → 게시글 → 추출 Job 순서로 잠그고 확인한다. 이 글을 복제한 글은
+     * 남기고 {@code source_post_id}만 DB가 비운다. 정리 기록은 색인 Job이 있던 글에만 만든다.
+     *
+     * @return 커밋 뒤 저장소에서 지울 원본 파일 위치. 다른 글이 같은 원본을 쓰면 제외한다
+     * @throws ApplicationException {@code POST_DELETE_FAILED}: 게시글이 없을 때,
+     *         {@code POST_PUBLISHED_NOT_DELETABLE}: 발행 중인 글일 때,
+     *         {@code POST_INDEXING_IN_PROGRESS}: 이 글의 색인 Job이 진행 중일 때,
+     *         {@code POST_PARSING_IN_PROGRESS}: 텍스트 추출이 끝나지 않았을 때
+     */
+    @Transactional
+    public List<String> delete(Long postId) {
+        // 잠금 전에는 Entity를 올리지 않는다. 올리면 잠금 뒤에도 옛 값을 읽는다
+        Long boardId = postRepository.findBoardIdById(postId)
+                .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_DELETE_FAILED))
+                .boardId();
+        boardService.lock(boardId);
+        if (postId.equals(boardService.get(boardId).activePostId())) {
+            throw new ApplicationException(PostExceptionCode.POST_PUBLISHED_NOT_DELETABLE);
+        }
+        if (postIndexingRecords.isInProgress(postId)) {
+            throw new ApplicationException(PostExceptionCode.POST_INDEXING_IN_PROGRESS);
+        }
+        boolean hadIndexingJob = postIndexingRecords.deleteAll(postId);
+        lock(postId, PostExceptionCode.POST_DELETE_FAILED);
+        requireParsingDone(postId);
+        parsingJobEraser.deleteAll(postId);
+        chunkService.deleteAll(postId);
+        List<String> storageKeys = postFileService.deleteAll(postId);
+        postRepository.deleteById(postId);
+        postRepository.flush();
+        if (hadIndexingJob) {
+            postIndexingRecords.scheduleCleanupIfAbsent(boardId, postId);
+        }
+        return storageKeys;
     }
 
     private Post lock(Long postId) {

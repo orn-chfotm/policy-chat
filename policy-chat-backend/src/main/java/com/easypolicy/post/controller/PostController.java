@@ -10,6 +10,7 @@ import com.easypolicy.post.dto.PostDetailResponse;
 import com.easypolicy.post.dto.PostListResponse;
 import com.easypolicy.post.dto.PostResponse;
 import com.easypolicy.post.dto.PostTitleRequest;
+import com.easypolicy.post.service.PostDeletionService;
 import com.easypolicy.post.service.PostFileService;
 import com.easypolicy.post.service.PostFileStorage;
 import com.easypolicy.post.service.PostService;
@@ -30,6 +31,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,6 +46,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PostController {
 
     private final PostService postService;
+    private final PostDeletionService postDeletionService;
     private final PostFileService postFileService;
     private final PostFileStorage postFileStorage;
 
@@ -133,6 +136,23 @@ public class PostController {
     public SuccessResponse<PostResponse> approve(@Parameter(description = "게시글 id") @PathVariable Long id,
             @Valid @RequestBody PostApproveRequest request) {
         return SuccessResponse.of(postService.approve(id, request));
+    }
+
+    @Operation(summary = "게시글 삭제", description = "게시글과 청크·파일 기록·작업을 모두 지운다. "
+            + "다른 글이 쓰지 않는 원본 파일은 커밋 뒤에 지우며, 지우지 못해도 삭제는 성공한다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "삭제 성공"),
+            @ApiResponse(responseCode = "404", description = "`POST_DELETE_FAILED`: 삭제할 게시글이 없다. 이미 삭제되었을 수 있다.",
+                    content = @Content(schema = @Schema(implementation = FailResponse.class))),
+            @ApiResponse(responseCode = "409", description = "`POST_PUBLISHED_NOT_DELETABLE`: 발행 중인 글이다. "
+                    + "`POST_INDEXING_IN_PROGRESS`: 이 글의 색인 작업이 진행 중이다. "
+                    + "`POST_PARSING_IN_PROGRESS`: 텍스트 추출이 끝나지 않았다.",
+                    content = @Content(schema = @Schema(implementation = FailResponse.class)))
+    })
+    @DeleteMapping("/api/posts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@Parameter(description = "게시글 id") @PathVariable Long id) {
+        postDeletionService.delete(id);
     }
 
     @Operation(summary = "파일 원본", description = "올린 PDF 원본을 내려준다.")

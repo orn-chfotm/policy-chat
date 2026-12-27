@@ -13,6 +13,9 @@ public interface IndexCleanupQueryRepository {
     /** 지금부터 {@code delay} 뒤에 지울 대상으로 기록한다. 기록이 이미 있으면 시각을 바꾼다. */
     void schedule(Long boardId, Long postId, Duration delay);
 
+    /** 바로 지울 대상으로 기록한다. 기록이 이미 있으면 아무것도 바꾸지 않는다. */
+    void scheduleNowIfAbsent(Long boardId, Long postId);
+
     /** 때가 된 기록을 오래된 것부터 조회한다. */
     List<CleanupTarget> findDue();
 }

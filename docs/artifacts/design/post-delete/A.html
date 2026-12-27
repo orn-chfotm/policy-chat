@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>A 헤더 우측 나란히</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;color:#18181b;background:#f4f4f5;width:1440px;height:900px;display:flex;flex-direction:column;overflow:hidden}
+.app{flex:1;display:flex;flex-direction:column;min-height:0}
+header{background:#fff;border-bottom:1px solid #e4e4e7;padding:14px 24px}
+.crumb{font-size:12px;color:#71717a}.row{display:flex;align-items:center;gap:10px;margin-top:4px}
+h1{font-size:18px;margin:0}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px}.green{background:#dcfce7;color:#166534}.gray{background:#f4f4f5;color:#52525b;border:1px solid #e4e4e7}
+.grp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid #d4d4d8;border-radius:8px;background:#fff;font-size:13px;font-weight:500}
+.btn.del{color:#dc2626;border-color:#fca5a5}
+.btn.dis{color:#a1a1aa;border-color:#e4e4e7;background:#fafafa}
+.btn.pri{background:#18181b;color:#fff;border-color:#18181b;height:36px;padding:0 18px}
+.body{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;min-height:0}
+.pane{background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.pdf{flex:1;background:repeating-linear-gradient(#f4f4f5 0 14px,#fff 14px 28px);border-radius:6px}
+.card{border:1px solid #e4e4e7;border-radius:8px;padding:10px 12px}.card b{display:block}.card span{font-size:12px;color:#71717a}
+footer{background:#fff;border-top:1px solid #e4e4e7;padding:10px 24px;display:flex;align-items:center;gap:12px;font-size:12px;color:#71717a}
+footer .r{margin-left:auto}
+.note{background:#18181b;color:#e4e4e7;padding:12px 24px;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:24px;font-size:12px;height:150px}
+.note h3{margin:0 0 4px;font-size:12px;color:#fff}.note p{margin:0 0 3px}
+.tip{display:inline-block;background:#27272a;border:1px solid #52525b;border-radius:6px;padding:3px 8px;color:#fff;margin-left:6px}
+.hi{outline:2px dashed #f59e0b;outline-offset:3px;border-radius:10px}
+</style></head><body>
+<div class="app">
+<header>
+ <div class="crumb">문서 관리 › 인사 규정 › 에디터 검수</div>
+ <div class="row"><h1>취업규칙 개정안</h1><span class="tag green">승인</span><span class="tag gray">총 12개 청크</span>
+  <div class="grp hi"><span class="btn">⧉ 복제</span><span class="btn del">🗑 삭제</span></div></div>
+</header>
+<div class="body">
+ <div class="pane"><b>원본 PDF</b><div class="pdf"></div></div>
+ <div class="pane"><div class="card"><b>제1조 목적</b><span>이 규칙은 …</span></div><div class="card"><b>제2조 적용 범위</b><span>임직원 전원에게 …</span></div><div class="card"><b>제3조 근무시간</b><span>1일 8시간 …</span></div></div>
+</div>
+<footer><span>마지막 수정 2026-12-27 10:12</span><span class="r"><span class="btn pri">발행</span></span></footer>
+</div>
+<div class="note">
+ <div><h3>A. 헤더 우측에 복제·삭제를 나란히</h3>
+ <p>복제 버튼(outline, sm)과 같은 모양, 삭제는 빨간 글자·테두리 + 휴지통 아이콘.</p>
+ <p>주 버튼(발행/승인)은 하단 우측, 삭제는 상단 우측이라 화면 대각선으로 멀다.</p>
+ <p>DRAFT: 복제는 지금처럼 숨기고 삭제만 보인다. 그 밖: 복제 + 삭제.</p></div>
+ <div><h3>상태별</h3>
+ <p>발행 중: <span class="btn dis" style="height:24px">🗑 삭제</span><span class="tip">발행 중인 글은 삭제할 수 없습니다</span></p>
+ <p>(title 툴팁 + aria-disabled. 툴팁 컴포넌트가 없어 기본 title 사용)</p>
+ <p>색인·파싱 진행 중: 활성 상태, 클릭 시 409 알림.</p></div>
+ <div><h3>흐름</h3>
+ <p>삭제 클릭 → ConfirmDialog(위험색 "삭제") → 성공 시 /boards/{boardId}로 이동, 알림 "'취업규칙 개정안' 글을 삭제했습니다."</p>
+ <p>복제 클릭 → ConfirmDialog("복제") 후 새 글 편집 화면으로 이동(목록과 같은 규칙).</p></div>
+</div>
+</body></html>

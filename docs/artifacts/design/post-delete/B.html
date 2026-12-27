@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>B 더보기 메뉴</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;color:#18181b;background:#f4f4f5;width:1440px;height:900px;display:flex;flex-direction:column;overflow:hidden}
+.app{flex:1;display:flex;flex-direction:column;min-height:0}
+header{background:#fff;border-bottom:1px solid #e4e4e7;padding:14px 24px;position:relative}
+.crumb{font-size:12px;color:#71717a}.row{display:flex;align-items:center;gap:10px;margin-top:4px}
+h1{font-size:18px;margin:0}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px}.green{background:#dcfce7;color:#166534}.gray{background:#f4f4f5;color:#52525b;border:1px solid #e4e4e7}
+.grp{margin-left:auto;position:relative}
+.icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid #d4d4d8;border-radius:8px;background:#f4f4f5;font-weight:700}
+.menu{position:absolute;right:0;top:38px;width:190px;background:#fff;border:1px solid #e4e4e7;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;z-index:2}
+.mi{padding:7px 10px;border-radius:6px;font-size:13px;display:flex;gap:8px}.mi.del{color:#dc2626}.mi.hl{background:#f4f4f5}
+.sep{height:1px;background:#e4e4e7;margin:4px 0}
+.btn.pri{display:inline-flex;align-items:center;background:#18181b;color:#fff;height:36px;padding:0 18px;border-radius:8px;font-size:13px;font-weight:500}
+.body{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;min-height:0}
+.pane{background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.pdf{flex:1;background:repeating-linear-gradient(#f4f4f5 0 14px,#fff 14px 28px);border-radius:6px}
+.card{border:1px solid #e4e4e7;border-radius:8px;padding:10px 12px}.card b{display:block}.card span{font-size:12px;color:#71717a}
+footer{background:#fff;border-top:1px solid #e4e4e7;padding:10px 24px;display:flex;align-items:center;font-size:12px;color:#71717a}
+footer .r{margin-left:auto}
+.note{background:#18181b;color:#e4e4e7;padding:12px 24px;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:24px;font-size:12px;height:150px}
+.note h3{margin:0 0 4px;font-size:12px;color:#fff}.note p{margin:0 0 3px}
+.tip{display:inline-block;background:#27272a;border:1px solid #52525b;border-radius:6px;padding:3px 8px;color:#fff}
+</style></head><body>
+<div class="app">
+<header>
+ <div class="crumb">문서 관리 › 인사 규정 › 에디터 검수</div>
+ <div class="row"><h1>취업규칙 개정안</h1><span class="tag green">승인</span><span class="tag gray">총 12개 청크</span>
+  <div class="grp"><span class="icon">⋯</span>
+   <div class="menu"><div class="mi hl">⧉ 복제</div><div class="sep"></div><div class="mi del">🗑 삭제…</div></div></div></div>
+</header>
+<div class="body">
+ <div class="pane"><b>원본 PDF</b><div class="pdf"></div></div>
+ <div class="pane"><div class="card"><b>제1조 목적</b><span>이 규칙은 …</span></div><div class="card"><b>제2조 적용 범위</b><span>임직원 전원에게 …</span></div></div>
+</div>
+<footer><span>마지막 수정 2026-12-27 10:12</span><span class="r"><span class="btn pri">발행</span></span></footer>
+</div>
+<div class="note">
+ <div><h3>B. 헤더 "⋯" 더보기 메뉴 (복제·삭제를 묶음)</h3>
+ <p>평소 화면에는 삭제가 보이지 않고, 메뉴를 열면 구분선 아래 빨간 "삭제…"가 나온다.</p>
+ <p>실수 클릭 확률이 가장 낮다. 클릭이 한 번 더 들고(메뉴 → 확인창) 삭제 가능 여부가 한눈에 안 보인다.</p>
+ <p>새 컴포넌트: shadcn dropdown-menu 도입 필요(현재 shared/ui에 없음).</p></div>
+ <div><h3>상태별</h3>
+ <p>발행 중: 메뉴 항목이 비활성 회색, 항목 옆 보조 문구</p>
+ <p><span class="tip">발행 중인 글은 삭제할 수 없습니다</span></p>
+ <p>진행 중(색인·파싱): 활성, 클릭 시 409 알림.</p></div>
+ <div><h3>흐름</h3>
+ <p>삭제 → ConfirmDialog(위험색 "삭제") → /boards/{boardId} 이동 + "'취업규칙 개정안' 글을 삭제했습니다."</p>
+ <p>복제도 같은 메뉴 안, 선택 시 ConfirmDialog("복제"). DRAFT는 메뉴에 삭제만 있어 "⋯"보다 직접 버튼이 낫다는 어색함이 있다.</p></div>
+</div>
+</body></html>

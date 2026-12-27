@@ -152,7 +152,8 @@ class PostDeleteApiTest extends PostDeleteTestSupport {
         long otherBoardPost = richPost(createBoard(), false);
         Map<String, Integer> target0 = rowsOf(target);
         assertThat(target0.get("post_chunks")).isEqualTo(3);
-        assertThat(target0.get("post_chunk_sources")).isEqualTo(1);
+        // 출처 없는 청크 2개는 MANUAL 출처가 자동 생성되어 PDF 1 + MANUAL 2 = 3
+        assertThat(target0.get("post_chunk_sources")).isEqualTo(3);
         assertThat(target0.get("chunk_relations")).isEqualTo(1);
         assertThat(target0.get("post_files")).isEqualTo(1);
         assertThat(target0.get("parse_jobs")).isEqualTo(1);

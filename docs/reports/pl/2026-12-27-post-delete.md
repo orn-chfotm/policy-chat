@@ -114,3 +114,40 @@
 
 - PA1 worktree를 제거했다(clean 확인). `develop-post-delete-PA1`과 남아 있던 `worktree-agent-*` 5개 브랜치는 `git branch -d`로 지웠다. 모두 병합된 브랜치이고 원격에는 올리지 않았다.
 - 대기·재호출 원인: 테스트 기대값 결함 2건(155행, IndexingConsistencyTest)마다 사용자 결정을 기다렸다. 대기 시간은 측정하지 않았다.
+
+## 7. Reviewer 권장 지적 R-1~R-4 반영 (사용자 결정 2026-12-28)
+
+- 기준: `docs/reports/review/2026-12-28-post-delete.md` 5절. 리뷰 대상 f5a0a72, 리뷰 시작 HEAD 3503bd9. 사용자는 4건을 이 브랜치에서 모두 고치기로 했고, 브라우저 검수는 끝났다.
+- 작업 분리: PA3 하나(`develop-post-delete-PA3`, BE). `test-first: integrated`, `design: none`. 필수 리뷰 대상(마이그레이션·보안·하네스)이 없는 후속 수정이라 기존 PM 기획을 재사용했다.
+
+| 시각(KST) | 역할 | 구간 | 내용 |
+|---|---|---|---|
+| 2026-12-28 00:20 | PL | 시작 | 지시서 작성, PA3 호출 |
+| 2026-12-28 00:21~00:41 | PA3 | 구현·검증 | ✅ 성공(hook 00:41:06). 5b35c9b(test) → c06764c(fix) |
+| 2026-12-28 00:41 이후~00:59 (세부 미측정) | PL | 병합·검증·보고 | 아래 |
+
+### PA3 결과 확인
+
+- R-1 `PostDeleteConcurrencyTest` 테스트 4개를 추가했다. 실제 PostgreSQL(Testcontainers)에서 실행한다.
+  - `deleteAndBoardStatusChangeBothSucceedInTurn`: 기존 `concurrently`로 게시판 잠금 대기열에 세운 뒤 겹친다. 5라운드 동안 삭제 204, `PATCH /api/boards/{id}` 200, INACTIVE 반영, 글 행 0건이다.
+  - `deleteAndPublishSwitchNeverActivateDeletedPost`: VERIFYING Job으로 `IndexingExecutionService.complete`와 삭제를 겹친다. 테스트 안의 helper `overlapped`가 두 작업이 모두 잠금을 기다릴 때까지 확인한다. 5라운드 동안 삭제 409, 전환 true, 글 PUBLISHED·활성, Job SUCCESS다. 어느 쪽이 먼저 잠금을 얻든 결과가 같다.
+  - `deleteBeforePublishSwitchIsRejectedAsIndexingInProgress`, `deleteAfterPublishSwitchIsRejectedAsPublishedNotDeletable`: 두 실행 순서의 409 코드(`POST_INDEXING_IN_PROGRESS`, `POST_PUBLISHED_NOT_DELETABLE`)를 순서를 고정해 확인한다.
+  - red: 이미 구현된 동작을 확인하는 테스트라 첫 실행부터 통과했다(PA가 5b35c9b에서 `gradlew test --tests ...PostDeleteConcurrencyTest` 실행, 종료 0). 구현을 바꿔서 red를 만들지 않았다. 기존 단언과 공유 Support는 바꾸지 않았다. 테스트 보완은 0회다.
+- R-2: `ParseJobService.deleteAll`을 `@Transactional(propagation = Propagation.MANDATORY)`로 바꿨다.
+- R-3: "청크을"을 "청크를"로, "출처을"을 "출처를"로 고쳤다.
+- R-4: `BoardQueryRepositoryImpl.findWithLock` 위에 한글 주석 2줄을 달았다. 내용은 `for no key update`와 KEY SHARE 비충돌 전제, 그리고 잠금 모드·방언을 바꿀 때 다시 확인하라는 것이다. PA가 `SPRING_JPA_SHOW_SQL=true`로 실제 SQL `... from boards b1_0 where b1_0.board_id=? for no key update`를 확인한 뒤 달았다.
+- 커밋 순서: test 커밋(5b35c9b)이 fix 커밋(c06764c)보다 앞선다. fix 커밋에는 테스트 diff가 없다. 커밋 메시지에 AI 서명은 없다.
+- 보호 경로: `git diff --name-only 3503bd9 develop-post-delete-PA3`는 5파일이고 모두 `policy-chat-backend/src/` 아래다. docs, 하네스, CLAUDE.md, 빌드 설정, Flyway, `global/`, FE는 바뀌지 않았다.
+- 병합: `4b52685 merge: develop-post-delete-PA3`. 충돌은 없었다.
+
+### 통합 검증 (4b52685, 메인 작업 폴더, PL 새 실행)
+
+| 명령 | 종료 | 결과 |
+|---|---|---|
+| `policy-chat-backend: ./gradlew build` | 0 | 287 tests, 0 failures, 0 errors, 4 skipped(OllamaEmbeddingLiveTest). 이전 283건에 4건이 늘었다. `PostDeleteConcurrencyTest`는 11건이다. 로그는 scratchpad `build-4b52685.log` |
+
+- FE는 변경 파일이 없어 실행하지 않았다. 1133304의 FE 결과(118 통과, typecheck 0, build 0)가 그대로 유효하다.
+- 로컬 compose 확인: API·화면 동작이 바뀌지 않았다(트랜잭션 전파 속성, 주석, 테스트만 바뀜). 그래서 다시 하지 않았다.
+- 정리: PA3 worktree는 clean을 확인한 뒤 `git worktree remove`로 지웠고, prune 뒤 목록에는 메인 작업 폴더만 남았다. `develop-post-delete-PA3`와 `worktree-agent-*` 1개는 `git branch -d`로 지웠다. 원격에는 올리지 않았다.
+- 자동 수정·보고 복구·환경 재실행은 모두 0회다.
+- 리뷰에서 볼 부분: 새 동시성 테스트의 대기 조건(`overlapped`의 `lockWaiters() >= 2`)과 단언이 B-11과 맞는지. 그리고 `deleteAll`을 MANDATORY로 바꾼 뒤에도 호출 경로가 `PostService.delete` 트랜잭션 안에만 있는지.

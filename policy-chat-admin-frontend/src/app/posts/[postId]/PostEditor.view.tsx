@@ -12,6 +12,7 @@ import { useParseJobs } from '@/features/job/hooks/useParseJobs';
 import { type IndexingJob, isIndexing, type ParseJob } from '@/features/job/types/job.types';
 import { ApproveButtonView } from '@/features/post/components/ApproveButton.view';
 import { PostCopyButtonView } from '@/features/post/components/PostCopyButton.view';
+import { PostDeleteButtonView } from '@/features/post/components/PostDeleteButton.view';
 import { PostStatusTagView } from '@/features/post/components/PostStatusTag.view';
 import { PostTitleView } from '@/features/post/components/PostTitle.view';
 import { PublishButtonView } from '@/features/post/components/PublishButton.view';
@@ -72,7 +73,10 @@ export function PostEditorView({ boardName, post, files, serverTree, initialJobs
           <PostTitleView post={post} updatedAt={editor.tree.updatedAt} onRenamed={actions.applyRename} />
           <PostStatusTagView status={post.status} />
           <TagView tone="gray">총 {view.chunks.length}개 청크</TagView>
-          {isReadOnly && <div className="ml-auto"><PostCopyButtonView postId={post.id} title={post.title} /></div>}
+          <div className="ml-auto flex items-center gap-2">
+            {isReadOnly && <PostCopyButtonView postId={post.id} title={post.title} />}
+            <PostDeleteButtonView post={post} leaveToBoard />
+          </div>
         </div>
       </header>
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">

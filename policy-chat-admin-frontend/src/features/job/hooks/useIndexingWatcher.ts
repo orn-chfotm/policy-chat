@@ -34,6 +34,11 @@ export function useIndexingWatcher() {
         return;
       }
       const { data } = result;
+      if (data && data.jobId !== entry.jobId && !isIndexing(data)) {
+        // 같은 글의 최근 Job이 이미 다른 Job으로 끝나 있다(다른 사람의 재발행 등). 이 항목은 따라갈 대상이 없어 알림 없이 뺀다
+        takeWatch(entry.postId);
+        return;
+      }
       if (data && data.jobId === entry.jobId && !isIndexing(data)) {
         const taken = takeWatch(entry.postId);
         if (taken?.notify) {

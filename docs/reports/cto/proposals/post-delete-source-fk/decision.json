@@ -1,0 +1,1 @@
+{ "decision": "approved", "note": "2026-12-27 사용자 승인: 제안 모두 승인. 편집 화면 삭제 후 그 글의 게시판 목록(/boards/{boardId})으로 이동, 확인창 삭제 버튼은 위험(isDestructive) 색. 편집 화면 배치는 Design post-delete A안(헤더 복제 옆) 채택" }

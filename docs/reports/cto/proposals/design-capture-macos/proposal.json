@@ -1,0 +1,15 @@
+{
+  "type": "harness",
+  "title": "Design 시안 캡처가 macOS의 Edge·Chrome도 찾게 한다",
+  "reason": "Design 단계 hook(.claude/hooks/steps/design.js)은 브라우저 경로 목록(BROWSERS, 11~15행)에 Windows의 Edge·Chrome 경로만 있다. macOS에서는 브라우저를 찾지 못해 'PNG 캡처 실패: Edge/Chrome을 찾을 수 없다'로 끝나고 안별 PNG와 compare.html이 만들어지지 않는다. 이번 post-delete 시안에서 실제로 PNG가 생기지 않았다. 사용자가 2026-12-27 'Mac Chrome 경로도 추가해줘'라고 요청했다. 공통 하네스이므로 프로젝트 전용 내용은 넣지 않는다.",
+  "evidence": "[코드] design.js 11~15행 BROWSERS는 C:/Program Files... 3개뿐이다. feedback은 BROWSERS.find(fs.existsSync)로 첫 번째 있는 브라우저를 쓴다. [문서] .claude/docs/ai-process/README.md 52행 '디자인 시안 캡처는 Windows의 Edge·Chrome 경로만 찾는다'. 03-step-feedback.md 100행 'Edge(없으면 Chrome)'는 OS를 한정하지 않아 바꿀 필요가 없다. [사전 확인] 이 Mac에는 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome이 있고 Edge는 없다. design.js 원본을 수정하지 않고, 소스를 메모리에서만 아래 change 1대로 바꿔 feedback을 호출하는 스크립트(node <scratchpad>/verify-design.js <design.js> <root> post-delete)로 실행했다. 종료 코드 0, errors 없음, label '🕓 채택 대기'. docs/artifacts/design/post-delete/A·B·C.png(1440x900 PNG, 각 약 80KB, A.png 화면 내용 확인)와 compare.html(img 3개)이 생성됐다.",
+  "change": "1. .claude/hooks/steps/design.js의 BROWSERS 배열 끝(\"C:/Program Files/Google/Chrome/Application/chrome.exe\", 다음)에 두 줄을 추가한다. Edge 우선 순서(기존 문서 'Edge(없으면 Chrome)')를 지킨다.\n  \"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge\",\n  \"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\",\n다른 코드는 바꾸지 않는다.\n\n2. .claude/docs/ai-process/README.md 52행의 문장 '디자인 시안 캡처는 Windows의 Edge·Chrome 경로만 찾는다(`.claude/hooks/steps/design.js`).'를 '디자인 시안 캡처는 Windows와 macOS의 Edge·Chrome 기본 설치 경로만 찾는다(Edge 우선, `.claude/hooks/steps/design.js`).'로 바꾼다.\n\n확인할 사례(적용 뒤 CTO가 실행, CLAUDE_PROJECT_DIR은 임시 폴더. git 브랜치·커밋 검사는 확인할 수 없음을 evidence에 적는다):\n- 통과: 임시 폴더에 docs/artifacts/design/t-mac/ 시안 3안(variants.json, A·B·C.html, selection.json 없음)을 만들고 design step-result(status success, topic t-mac)를 담은 입력 JSON으로 `node .claude/hooks/steps/design.js < 입력` 실행. 이 Mac(Chrome만 설치)에서 A·B·C.png와 compare.html이 생기고 '🕓 채택 대기'가 기록되는지 본다.\n- 보완 요구: 같은 시안에서 브라우저가 없는 경우. 실제 설치를 지울 수 없으므로 소스를 메모리에서 읽어 BROWSERS를 존재하지 않는 경로로 바꾸는 스크립트로 feedback을 호출해 errors에 'PNG 캡처 실패: Edge/Chrome을 찾을 수 없다'가 나오는지 본다.\n- git diff -U0으로 위 두 파일의 해당 줄만 바뀌었는지 확인한다.",
+  "files": [
+    ".claude/hooks/steps/design.js",
+    ".claude/docs/ai-process/README.md"
+  ],
+  "recommendation": "A안. 사용자 요청 범위(macOS Edge·Chrome 기본 경로)만 추가하고 Edge 우선 순서를 유지한다.",
+  "alternatives": "A. macOS 기본 설치 경로 2개만 추가한다(추천). 장점: 변경이 2줄이고 사용자 요청과 정확히 맞는다. 단점: ~/Applications 아래 사용자별 설치나 Chromium, Linux는 여전히 찾지 못한다.\nB. A에 Linux 경로(/usr/bin/google-chrome, /usr/bin/microsoft-edge, /usr/bin/chromium 등)도 추가한다. 장점: Linux 개발 환경에서도 동작한다. 단점: 요청 범위 밖이고 지금 Linux에서 확인할 수 없다.\nC. 환경 변수(예: DESIGN_BROWSER)로 경로를 덮어쓸 수 있게 하고 없으면 목록을 찾는다. 장점: 비표준 설치도 대응한다. 단점: 코드와 문서가 늘고 설정 방법을 따로 알려야 한다.",
+  "ifRejected": "macOS에서는 Design 단계마다 PNG와 compare.html이 만들어지지 않아 사용자가 HTML을 하나씩 열어 비교해야 하고, hook이 매번 캡처 실패를 기록한다.",
+  "blocking": false
+}

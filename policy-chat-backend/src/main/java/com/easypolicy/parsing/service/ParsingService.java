@@ -4,6 +4,7 @@ import com.easypolicy.global.error.exception.ApplicationException;
 import com.easypolicy.parsing.code.ParsingExceptionCode;
 import com.easypolicy.parsing.dto.ParseJobResponse;
 import com.easypolicy.post.domain.StoredFile;
+import com.easypolicy.post.service.PostFileCleaner;
 import com.easypolicy.post.service.PostFileStorage;
 import com.easypolicy.post.service.PostService;
 import java.io.IOException;
@@ -28,6 +29,7 @@ public class ParsingService {
     private final PostService postService;
     private final PostFileStorage postFileStorage;
     private final ParseJobService parseJobService;
+    private final PostFileCleaner postFileCleaner;
 
     /**
      * PDF를 저장하고 텍스트 추출 작업을 만든다. 하나라도 받을 수 없으면 모두 저장하지 않는다.
@@ -46,7 +48,7 @@ public class ParsingService {
             }
             return parseJobService.create(postId, stored);
         } catch (RuntimeException e) {
-            stored.forEach(file -> postFileStorage.delete(file.storageKey()));
+            postFileCleaner.deleteAll(stored.stream().map(StoredFile::storageKey).toList());
             throw e;
         }
     }
@@ -68,7 +70,7 @@ public class ParsingService {
 
     /** 올린 파일을 지운다. 원본은 DB 반영이 끝난 뒤에 지운다. 오류는 {@link ParseJobService#removeFile}과 같다. */
     public void removeFile(Long postId, Long fileId) {
-        parseJobService.removeFile(postId, fileId).ifPresent(postFileStorage::delete);
+        parseJobService.removeFile(postId, fileId).ifPresent(key -> postFileCleaner.deleteAll(List.of(key)));
     }
 
     // 브라우저가 보낸 형식은 믿지 않고 파일 앞부분으로 판단한다

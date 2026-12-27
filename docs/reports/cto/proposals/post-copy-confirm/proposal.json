@@ -1,0 +1,15 @@
+{
+  "type": "doc",
+  "title": "복제 버튼에 확인창을 넣는 결정(D-33)과 문구를 관리자 화면 문서에 넣는다",
+  "reason": "지금 복제 버튼은 누르면 바로 새 DRAFT를 만든다. 사용자가 확인창과 문구를 정했다(PM 요구사항 F-7·F-8). 화면 문서에 없어 FE 구현과 리뷰 기준이 없다. API는 바뀌지 않는다.",
+  "evidence": "[코드] PostCopyButtonView를 PostList.view.tsx(/boards/{boardId}, /reviews)와 PostEditor.view.tsx(읽기 전용 편집 화면)가 쓴다. 공통 ConfirmDialog가 있다. [문서] frontend/01-admin.md 1·2절에 복제 확인이 없다. 확인을 묻는 규칙의 선례는 D-22(청크 수정 뒤 저장 확인)다. 문구 출처: docs/reports/pm/2026-12-27-post-delete.md F-7.",
+  "change": "1. docs/project/overview/03-decisions.md 표 끝(D-32 다음)에 행 추가:\n| D-33 | 게시글 복제는 확인을 받은 뒤 실행한다. 제목 \"'<제목>' 글을 새 게시글로 복제할까요?\", 설명 \"제목, 파일, 청크를 그대로 가진 작성 중 글을 만들고 편집 화면으로 이동합니다. 원본 글은 바뀌지 않습니다.\", 확인 버튼 \"복제\" | 없음 | [frontend/01-admin](../frontend/01-admin.md) |\n(post-delete-contract가 승인되지 않으면 머리말의 날짜 문구 '(... D-30~D-31은 2026-12-26, D-32부터 2026-12-27)'에서 D-32를 D-33으로 쓴다.)\n\n2. docs/project/frontend/01-admin.md\n- 머리말 변경 목록에 ', D-33'을 더한다.\n- '### 편집 화면의 저장' 다음(게시글 삭제 소절이 있으면 그 앞)에 소절 추가:\n### 게시글 복제\n\n- 복제 버튼이 있는 모든 곳(게시글 목록의 각 행, 읽기 전용 편집 화면)에서 확인창을 먼저 띄운다. 문구는 D-33을 따른다. 취소하면 요청하지 않는다. 확인하면 복제한 뒤 새 글의 편집 화면으로 이동한다.\n\n효과 확인: 적용 뒤 git diff로 위 문장만 바뀌었는지 확인한다.",
+  "files": [
+    "docs/project/overview/03-decisions.md",
+    "docs/project/frontend/01-admin.md"
+  ],
+  "recommendation": "사용자가 정한 문구 그대로 반영한다. FE는 이 문서와 공통 ConfirmDialog로 구현하고 API는 바꾸지 않는다.",
+  "alternatives": "A. D-33과 화면 문서에 함께 적는다(추천). 장점: 기술서에 없는 화면 동작이 결정 목록에서 찾아진다(D-22와 같다). 단점: 결정 행이 하나 는다.\nB. 화면 문서에만 적는다. 장점: 결정 표가 짧다. 단점: 기술서와 다른 동작을 결정 목록에서 찾을 수 없다.",
+  "ifRejected": "복제 확인창의 기준 문서가 없어 FE 구현(PM T-6)과 리뷰를 PM 요구사항 문서에 의존하게 된다.",
+  "blocking": false
+}

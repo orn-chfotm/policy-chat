@@ -10,19 +10,21 @@ import com.easypolicy.post.code.PostExceptionCode;
 import com.easypolicy.post.domain.StoredFile;
 import com.easypolicy.post.dto.DraftChunk;
 import com.easypolicy.post.service.ChunkService;
+import com.easypolicy.post.service.ParsingJobEraser;
 import com.easypolicy.post.service.ParsingStatusChecker;
 import com.easypolicy.post.service.PostFileService;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 텍스트 추출 작업의 상태를 짧은 트랜잭션으로 바꾼다. 추출은 이 트랜잭션 밖에서 한다. */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class ParseJobService implements ParsingStatusChecker {
+public class ParseJobService implements ParsingStatusChecker, ParsingJobEraser {
 
     private final ParseJobRepository parseJobRepository;
     private final PostFileService postFileService;
@@ -77,6 +79,12 @@ public class ParseJobService implements ParsingStatusChecker {
         parseJobRepository.deleteAll(jobs);
         parseJobRepository.flush();
         return postFileService.remove(postId, fileId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteAll(Long postId) {
+        parseJobRepository.deleteAllByPostId(postId);
     }
 
     @Override

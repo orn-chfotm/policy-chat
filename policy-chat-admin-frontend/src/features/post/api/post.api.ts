@@ -36,3 +36,8 @@ export async function publishPost<T>(postId: number, idempotencyKey: string) {
   const headers = { 'Idempotency-Key': idempotencyKey };
   return (await client.post<SuccessResponse<T>>(`/posts/${postId}/publish`, undefined, { headers })).data.data;
 }
+
+/** 글과 딸린 청크·파일·발행 기록을 모두 지운다. 발행 중이거나 색인·추출이 진행 중이면 409다. */
+export async function deletePost(postId: number) {
+  await client.delete(`/posts/${postId}`);
+}

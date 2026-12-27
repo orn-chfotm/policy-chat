@@ -32,6 +32,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -53,6 +54,14 @@ public class ChunkService {
     public ChunkTreeResponse get(Long postId) {
         return toResponse(postRepository.findById(postId)
                 .orElseThrow(() -> new ApplicationException(PostExceptionCode.POST_NOT_FOUND)));
+    }
+
+    /** 게시글의 출처, 연관, 청크를 이 순서로 지운다. 게시글 삭제 트랜잭션에서만 쓴다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteAll(Long postId) {
+        postChunkSourceRepository.deleteAllByPostId(postId);
+        chunkRelationRepository.deleteAllByPostId(postId);
+        postChunkRepository.deleteAllByPostId(postId);
     }
 
     /** 본문이 비어 있지 않은 청크 수를 센다. 유형은 따지지 않는다. 색인할 청크의 수다. */

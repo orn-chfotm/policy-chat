@@ -1,6 +1,6 @@
 # API 계약
 
-> 근거: 기술서 v6.0 §15, §16, §21, §22, §23 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-02, D-04, D-08, D-10
+> 근거: 기술서 v6.0 §15, §16, §21, §22, §23 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-02, D-04, D-08, D-10, D-32
 
 기술서가 정한 것은 경로·용도·주요 계약까지다. 요청·응답 필드 전체, OpenAPI, 오류 계약은 **구현 단계에서 확정**한다. 이 문서에 없는 필드나 오류 코드를 정해진 것으로 간주하지 않는다.
 
@@ -24,6 +24,7 @@
 | `PATCH /api/posts/{id}` | DRAFT 제목 수정. 동시편집 검사 **(추가)** |
 | `GET /api/posts/{id}/chunks` | 관리자용 청크 트리, 출처, 관계 **(추가)** |
 | `POST /api/posts/{id}/copy` | 같은 게시판의 원본 글 전체 복제. 새 postId와 청크 ID 반환 |
+| `DELETE /api/posts/{id}` | 게시글 완전 삭제. 발행 중·색인 진행 중·추출 진행 중이면 409. `204` **(추가)** |
 | `POST /api/posts/{id}/files` | PDF 업로드(multipart `files`, 여러 개) 및 파싱 job. `202`. 파일당 20MB·300페이지, 게시글당 10개 |
 | `GET /api/posts/{id}/parse-jobs` | 파일별 파싱 상태와 오류 **(추가)** |
 | `POST /api/posts/{postId}/parse-jobs/{jobId}/retry` | `FAILED` 파싱 Job 재시도. `202` **(추가)** |
@@ -48,7 +49,7 @@
 - 조회에서 받은 `updatedAt`을 그대로 보낸다. 그 사이 다른 저장이나 텍스트 추출로 글이 바뀌었으면 409 `POST_EDIT_CONFLICT`다.
 - 승인도 본문 `{ "updatedAt": ... }`을 받아 같은 검사를 한다(D-25). `updatedAt`이 없으면 400이다. 관리자가 보지 못한 내용이 동결되지 않게 한다.
 - 제목 수정도 `updatedAt`을 검사한다. 열어 둔 편집기는 응답의 새 `updatedAt`으로 이어서 저장한다.
-- 파일은 그 파일을 출처로 쓰는 청크가 있거나 추출이 끝나지 않았으면 지울 수 없다. 복제한 글이 같은 원본을 쓰면 저장된 원본은 남긴다.
+- 파일은 그 파일을 출처로 쓰는 청크가 있거나 추출이 끝나지 않았으면 지울 수 없다. 복제한 글이 같은 원본을 쓰면 저장된 원본은 남긴다. 기록을 지운 뒤 원본 파일을 지우지 못해도 `204`이며 서버에 WARN 로그(`storage_key`만)를 남긴다(게시글 삭제와 같다).
 - 승인과 복제는 대기·진행 중인 추출 작업이 있으면 409다. 실패한 작업은 막지 않는다. 관리자가 직접 입력해 채울 수 있다.
 - 승인하려면 본문이 있는 청크가 하나 이상 있어야 하고, `GROUP`이 아닌 청크의 본문이 비어 있으면 안 된다.
 
@@ -62,8 +63,27 @@
 | `PATCH /api/posts/{id}` | 404 | `POST_UPDATE_FAILED` | 수정할 게시글이 없습니다. 이미 삭제되었을 수 있습니다. |
 | `PUT /api/posts/{id}/chunks` | 404 | `POST_UPDATE_FAILED` | 수정할 게시글이 없습니다. 이미 삭제되었을 수 있습니다. |
 | `DELETE /api/posts/{postId}/files/{fileId}` (글 또는 파일 없음) | 404 | `POST_FILE_DELETE_FAILED` | 이미 삭제된 파일입니다. |
+| `DELETE /api/posts/{id}` | 404 | `POST_DELETE_FAILED` | 이미 삭제된 게시글입니다. |
 
 - 조회, 생성, 승인, 복제, 발행, 재시도 API의 대상 없음은 기존 `<DOMAIN>_NOT_FOUND`(404) 그대로다.
+
+#### 게시글 삭제 (D-32)
+
+| 상태 | 코드 | message | 조건 |
+|---|---|---|---|
+| 204 | - | - | 삭제 성공. 본문 없음 |
+| 404 | `POST_DELETE_FAILED` | 이미 삭제된 게시글입니다. | 원래 없던 id, 이미 지운 id |
+| 409 | `POST_PUBLISHED_NOT_DELETABLE` | 발행 중인 글은 삭제할 수 없습니다. | 게시판의 `activePostId`가 이 글 |
+| 409 | `POST_INDEXING_IN_PROGRESS` | 이 글을 발행하는 중입니다. 발행이 끝난 뒤 다시 시도해주세요. | 이 글의 색인 Job이 `QUEUED`·`RUNNING`·`VERIFYING` |
+| 409 | `POST_PARSING_IN_PROGRESS` | 파일에서 텍스트를 추출하는 중입니다. 끝난 뒤 다시 시도해주세요. | 추출 Job이 `PENDING`·`RUNNING`(기존 코드) |
+
+- 위 표의 위에서 아래 순서로 검사하고 처음 걸린 오류 하나를 돌려준다. 409이면 아무것도 지우지 않는다.
+- 그 글의 청크, 출처, 연관, 파일 기록, 추출 Job, 색인 Job을 한 트랜잭션에서 지운다. 순서와 잠금은 [데이터 모델](../database/postgresql/01-data-model.md) 6절을 따른다.
+- 같은 원본(`storage_key`)을 다른 글이 쓰면 원본 파일은 남긴다. 복제본에서 계속 열린다.
+- 이 글을 복제한 글은 남기고 `source_post_id`만 비운다.
+- 원본 파일은 커밋 뒤 지운다. 지우지 못해도 `204`이며 서버에 WARN 로그(`storage_key`만)를 남긴다. 남은 파일을 다시 지우는 기능은 없다.
+- 그 글의 ES 문서는 [색인과 발행](03-indexing-and-publication.md) 7절대로 정리한다. 지운 글은 활성 글이 아니므로 정리 전에도 검색에 쓰이지 않는다.
+- 같은 요청을 다시 보내면 404 `POST_DELETE_FAILED`다. 지운 글의 다른 API는 기존 404(`POST_NOT_FOUND`, `INDEXING_JOB_NOT_FOUND` 등)다.
 
 ### 발행과 색인 Job의 계약
 

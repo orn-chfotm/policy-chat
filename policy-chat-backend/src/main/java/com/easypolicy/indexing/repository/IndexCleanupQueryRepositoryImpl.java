@@ -28,6 +28,21 @@ public class IndexCleanupQueryRepositoryImpl implements IndexCleanupQueryReposit
                 .executeUpdate();
     }
 
+    /**
+     * {@code ON CONFLICT DO NOTHING}과 DB 시계가 JPQL로 표현되지 않아 native query를 쓴다. 게시글 삭제와 정리 Worker가
+     * 같은 기록을 동시에 다뤄도 안전하다.
+     */
+    @Override
+    public void scheduleNowIfAbsent(Long boardId, Long postId) {
+        entityManager.createNativeQuery("""
+                        insert into index_cleanups (post_id, board_id, due_at, created_at, updated_at)
+                        values (:postId, :boardId, now(), now(), now())
+                        on conflict (post_id) do nothing""")
+                .setParameter("postId", postId)
+                .setParameter("boardId", boardId)
+                .executeUpdate();
+    }
+
     /** 만기 비교를 {@code schedule}이 쓴 DB 시계와 같은 {@code now()}로 해야 해서 native query를 쓴다. */
     @Override
     public List<CleanupTarget> findDue() {

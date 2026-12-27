@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -113,6 +114,21 @@ public class PostFileService {
         postFileRepository.flush();
         return postFileRepository.existsByStorageKey(file.getStorageKey())
                 ? Optional.empty() : Optional.of(file.getStorageKey());
+    }
+
+    /**
+     * 게시글의 파일 기록을 모두 지운다. 게시글 삭제 트랜잭션에서만 쓴다.
+     *
+     * @return 커밋 뒤 저장소에서 지울 위치. 다른 글이 같은 원본을 쓰고 있는 위치는 제외한다
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<String> deleteAll(Long postId) {
+        List<String> storageKeys = postFileRepository.findByPostIdOrderByIdAsc(postId).stream()
+                .map(PostFile::getStorageKey)
+                .distinct()
+                .toList();
+        postFileRepository.deleteAllByPostId(postId);
+        return storageKeys.stream().filter(key -> !postFileRepository.existsByStorageKey(key)).toList();
     }
 
     @Transactional

@@ -34,8 +34,9 @@ class IndexingConsistencyTest extends IndexingTestSupport {
 
         assertThatThrownBy(() -> insertJob(otherBoard, postId, "key", "FAILED"))
                 .isInstanceOf(DataIntegrityViolationException.class);
+        // V3(D-32)에서 index_cleanups는 posts를 참조하지 않고 boards만 참조한다
         assertThatThrownBy(() -> jdbc.update("insert into index_cleanups (post_id, board_id, due_at, created_at, "
-                + "updated_at) values (?, ?, now(), now(), now())", postId, otherBoard))
+                + "updated_at) values (?, ?, now(), now(), now())", postId, Long.MAX_VALUE))
                 .isInstanceOf(DataIntegrityViolationException.class);
         insertJob(boardId, postId, "key", "FAILED");
         assertThatThrownBy(() -> insertJob(boardId, postId, "key", "FAILED"))

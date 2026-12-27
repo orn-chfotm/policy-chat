@@ -32,6 +32,22 @@ class OpenApiTest extends ApiTest {
     }
 
     @Test
+    void documentsPostDeleteResponses() throws Exception {
+        String fail = "#/components/schemas/FailResponse";
+        String delete = "$.paths['/api/posts/{id}'].delete";
+        getJson("/v3/api-docs").andExpect(status().isOk())
+                .andExpect(jsonPath(delete + ".responses['204']").exists())
+                .andExpect(jsonPath(delete + ".responses['404'].content['*/*'].schema.$ref").value(fail))
+                .andExpect(jsonPath(delete + ".responses['404'].description")
+                        .value(org.hamcrest.Matchers.containsString("POST_DELETE_FAILED")))
+                .andExpect(jsonPath(delete + ".responses['409'].content['*/*'].schema.$ref").value(fail))
+                .andExpect(jsonPath(delete + ".responses['409'].description").value(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("POST_PUBLISHED_NOT_DELETABLE"),
+                        org.hamcrest.Matchers.containsString("POST_INDEXING_IN_PROGRESS"),
+                        org.hamcrest.Matchers.containsString("POST_PARSING_IN_PROGRESS"))));
+    }
+
+    @Test
     void wrapsUnknownPathAndMethod() throws Exception {
         getJson("/api/none").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
         putJson("{}", "/api/boards").andExpect(status().isMethodNotAllowed())

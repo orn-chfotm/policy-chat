@@ -10,6 +10,7 @@ import com.easypolicy.post.code.PostExceptionCode;
 import com.easypolicy.post.domain.StoredFile;
 import com.easypolicy.post.dto.DraftChunk;
 import com.easypolicy.post.service.ChunkService;
+import com.easypolicy.post.service.ParsingJobEraser;
 import com.easypolicy.post.service.ParsingStatusChecker;
 import com.easypolicy.post.service.PostFileService;
 import java.util.List;
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class ParseJobService implements ParsingStatusChecker {
+public class ParseJobService implements ParsingStatusChecker, ParsingJobEraser {
 
     private final ParseJobRepository parseJobRepository;
     private final PostFileService postFileService;
@@ -77,6 +78,12 @@ public class ParseJobService implements ParsingStatusChecker {
         parseJobRepository.deleteAll(jobs);
         parseJobRepository.flush();
         return postFileService.remove(postId, fileId);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAll(Long postId) {
+        parseJobRepository.deleteAllByPostId(postId);
     }
 
     @Override

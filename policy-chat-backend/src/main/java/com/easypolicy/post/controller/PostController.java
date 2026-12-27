@@ -30,6 +30,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -133,6 +134,16 @@ public class PostController {
     public SuccessResponse<PostResponse> approve(@Parameter(description = "게시글 id") @PathVariable Long id,
             @Valid @RequestBody PostApproveRequest request) {
         return SuccessResponse.of(postService.approve(id, request));
+    }
+
+    @Operation(summary = "게시글 삭제", description = "게시글과 청크·파일 기록·작업을 모두 지운다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "삭제 성공")
+    })
+    @DeleteMapping("/api/posts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@Parameter(description = "게시글 id") @PathVariable Long id) {
+        postService.delete(id);
     }
 
     @Operation(summary = "파일 원본", description = "올린 PDF 원본을 내려준다.")

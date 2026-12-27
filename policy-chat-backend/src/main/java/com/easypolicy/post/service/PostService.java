@@ -162,6 +162,14 @@ public class PostService {
         return PostResponse.from(postRepository.saveAndFlush(post));
     }
 
+    /**
+     * 게시글과 딸린 행을 모두 지운다. 테스트 단계의 골격이며 구현은 다음 단계에서 채운다.
+     *
+     * @throws ApplicationException {@code POST_DELETE_FAILED}: 게시글이 없을 때
+     */
+    public void delete(Long postId) {
+    }
+
     private Post lock(Long postId) {
         return lock(postId, PostExceptionCode.POST_NOT_FOUND);
     }

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { formatDateTime } from '@/shared/lib/formatDateTime';
 import type { Post } from '../types/post.types';
 import { PostCopyButtonView } from './PostCopyButton.view';
+import { PostDeleteButtonView } from './PostDeleteButton.view';
 import { PostStatusTagView } from './PostStatusTag.view';
 
 interface Props {
@@ -27,7 +28,10 @@ export function PostListView({ posts, emptyMessage, boardNames }: Props) {
           <span className="hidden text-xs text-muted-foreground md:block">
             {post.approvedAt === null ? `수정 ${formatDateTime(post.updatedAt)}` : `승인 ${formatDateTime(post.approvedAt)}`}
           </span>
-          <PostCopyButtonView postId={post.id} title={post.title} />
+          <div className="flex items-center gap-2">
+            <PostCopyButtonView postId={post.id} title={post.title} />
+            <PostDeleteButtonView post={post} />
+          </div>
         </li>
       ))}
     </ul>

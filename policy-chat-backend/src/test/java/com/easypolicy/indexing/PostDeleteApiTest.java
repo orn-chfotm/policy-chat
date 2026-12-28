@@ -1,10 +1,17 @@
 package com.easypolicy.indexing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.easypolicy.ai.port.EmbeddingException;
+import com.easypolicy.search.port.SearchException;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -291,6 +298,57 @@ class PostDeleteApiTest extends PostDeleteTestSupport {
         assertThat(documentIds(old)).isEmpty();
         assertThat(countCleanups(old)).isZero();
         assertThat(documentIds(next)).hasSize(1);
+    }
+
+    @Test
+    void postponesFailedCleanupOfDeletedPostAndRemovesItLater() throws Exception {
+        long boardId = createBoard();
+        long old = publishedPost(boardId);
+        publishAndRun(postWith(boardId, contents("새 연차 휴가 규정")));
+        deletePost(old).andExpect(status().isNoContent());
+        makeCleanupsDue();
+        doThrow(new SearchException(SearchException.Reason.UNAVAILABLE, "연결 실패"))
+                .when(searchPort).deletePost(any(), any());
+
+        worker.runPending();
+
+        assertThat(countCleanups(old)).isEqualTo(1);
+        // 재시도 간격 5분
+        assertThat(secondsUntilDue(old)).isBetween(240.0, 301.0);
+        assertThat(documentIds(old)).hasSize(2);
+
+        doCallRealMethod().when(searchPort).deletePost(any(), any());
+        makeCleanupsDue();
+        worker.runPending();
+
+        assertThat(documentIds(old)).isEmpty();
+        assertThat(countCleanups(old)).isZero();
+    }
+
+    @Test
+    void cleanupWorkerRemovesLeftoverDocumentsOfDeletedFailedPost() throws Exception {
+        long postId = postWith(createBoard(), contents(descending(6)));
+        // 첫 묶음만 색인되고 다음 묶음에서 실패한다. 실패 직후의 정리도 실패해 문서가 남는다
+        doAnswer(invocation -> vectorsFor(invocation.getArgument(0)))
+                .doThrow(new EmbeddingException(EmbeddingException.Reason.INVALID, "거절"))
+                .when(embeddingPort).embed(anyList());
+        doThrow(new SearchException(SearchException.Reason.UNAVAILABLE, "연결 실패"))
+                .when(searchPort).deletePost(any(), any());
+        long jobId = publishAndRun(postId);
+        assertFailed(jobId);
+        assertThat(postStatus(postId)).isEqualTo("APPROVED");
+
+        deletePost(postId).andExpect(status().isNoContent());
+
+        assertThat(documentIds(postId)).isNotEmpty();
+        assertThat(countCleanups(postId)).isEqualTo(1);
+
+        doCallRealMethod().when(searchPort).deletePost(any(), any());
+        makeCleanupsDue();
+        worker.runPending();
+
+        assertThat(documentIds(postId)).isEmpty();
+        assertThat(countCleanups(postId)).isZero();
     }
 
     // 스키마 (V3)

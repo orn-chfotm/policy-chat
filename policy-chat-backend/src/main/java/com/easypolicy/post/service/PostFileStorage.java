@@ -11,12 +11,16 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /** 원본 파일을 디스크에 보관한다. 저장한 파일은 고치지 않는다. */
 @Component
 public class PostFileStorage {
+
+    private static final Logger log = LoggerFactory.getLogger(PostFileStorage.class);
 
     private final Path root;
 
@@ -32,7 +36,12 @@ public class PostFileStorage {
             Files.createDirectories(root);
             Files.copy(new DigestInputStream(input, digest), resolve(storageKey));
         } catch (IOException e) {
-            delete(storageKey);
+            // 정리의 실패가 저장의 원래 예외를 가리지 않게 여기서 잡는다. PostFileCleaner는 이 클래스를 주입받아 쓸 수 없다
+            try {
+                delete(storageKey);
+            } catch (RuntimeException cleanupFailure) {
+                log.warn("원본 파일을 지우지 못했습니다. storageKey={}", storageKey);
+            }
             throw new UncheckedIOException(e);
         }
         return new StoredFile(storageKey, originalName, mime, HexFormat.of().formatHex(digest.digest()));

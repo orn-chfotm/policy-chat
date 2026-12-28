@@ -1,10 +1,10 @@
 package com.easypolicy.indexing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.oneOf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import static org.awaitility.Awaitility.await;
 
 import com.easypolicy.indexing.dto.ClaimedJob;
 import java.sql.Connection;
@@ -85,11 +85,13 @@ class PostDeleteConcurrencyTest extends PostDeleteTestSupport {
 
             // 두 작업 모두 게시판 잠금을 기다린 뒤 겹친다
             List<Object> results = overlapped(boardId, List.of(
-                    () -> statusOf(deletePost(postId)),
+                    () -> deletePost(postId),
                     () -> executionService.complete(claimed)));
 
             assertThat(results.get(1)).isEqualTo(true);
-            assertThat(results.get(0)).isEqualTo(409);
+            // 삭제가 먼저면 색인 진행 중, 전환이 먼저면 발행 중인 글이라 막힌다
+            ((ResultActions) results.get(0)).andExpect(status().isConflict()).andExpect(jsonPath("$.code")
+                    .value(oneOf("POST_INDEXING_IN_PROGRESS", "POST_PUBLISHED_NOT_DELETABLE")));
             assertThat(rowsOf(postId).get("posts")).isEqualTo(1);
             assertThat(activePostId(boardId)).isEqualTo(postId);
             assertThat(postStatus(postId)).isEqualTo("PUBLISHED");

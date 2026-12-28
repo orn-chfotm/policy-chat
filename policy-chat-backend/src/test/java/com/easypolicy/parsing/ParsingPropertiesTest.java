@@ -17,7 +17,7 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.validation.FieldError;
 
-/** PDF 추출 설정. 컨테이너 없이 확인한다. */
+/** PDF 추출 설정. 컨테이너 없이 실제 설정 파일을 읽는다. */
 class ParsingPropertiesTest {
 
     private static final Map<String, String> VALID = Map.of(

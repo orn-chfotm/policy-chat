@@ -11,6 +11,8 @@ import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
 import co.elastic.clients.transport.TransportException;
 import com.easypolicy.search.port.ChunkDocument;
+import com.easypolicy.search.port.HybridHits;
+import com.easypolicy.search.port.SearchScope;
 import com.easypolicy.search.port.SearchException;
 import com.easypolicy.search.port.SearchException.Reason;
 import com.easypolicy.search.port.SearchPort;
@@ -147,6 +149,16 @@ public class ElasticsearchSearchAdapter implements SearchPort {
         return count(Query.of(q -> q.bool(b -> b
                 .filter(postQuery(postId))
                 .must(m -> m.match(t -> t.field("content").query(text))))));
+    }
+
+    @Override
+    public HybridHits searchHybrid(SearchScope scope, String text, List<String> clauseNos, float[] vector) {
+        return new HybridHits(List.of(), List.of());
+    }
+
+    @Override
+    public List<ChunkDocument> findRelated(SearchScope scope, List<ChunkDocument> cores) {
+        return List.of();
     }
 
     @Override

@@ -39,6 +39,19 @@ public interface SearchPort {
     /** 글의 문서 중 {@code content}가 {@code text}와 match되는 문서 수. */
     long countByContent(Long postId, String text);
 
+    /**
+     * BM25와 kNN(각 20건, num_candidates 100)을 {@code _msearch} 한 번으로 검색한다. 두 검색 모두 {@code scope}의 글과
+     * 시행일 조건을 검색 조건에 넣는다. BM25는 제목·본문·breadcrumb와 조항 번호 중 하나 이상이 일치해야 한다. 같은 점수의
+     * 순서는 실행마다 같다. 글이 없으면 ES를 부르지 않고 빈 결과다. 검색 하나라도 실패하거나 일부 shard가 실패하면 예외다.
+     */
+    HybridHits searchHybrid(SearchScope scope, String text, List<String> clauseNos, float[] vector);
+
+    /**
+     * 핵심 청크마다 같은 글 안에서 관계 대상, 부모, 직접 자식(표·예외·공통), 공통 형제를 한 단계만 찾는다. 검색은 한
+     * 번이고 {@code scope} 조건을 건다. 글이나 핵심 청크가 없으면 ES를 부르지 않고 빈 결과다. 순서는 정하지 않는다.
+     */
+    List<ChunkDocument> findRelated(SearchScope scope, List<ChunkDocument> cores);
+
     /** 글의 문서를 kNN(k 20, num_candidates 100)으로 검색한 1위의 {@code _score}. 결과가 없으면 비어 있다. */
     OptionalDouble findTopVectorScore(Long postId, float[] vector);
 

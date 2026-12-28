@@ -6,18 +6,28 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import com.easypolicy.post.service.PostFileStorage;
 import com.easypolicy.post.service.StorageProperties;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.validation.FieldError;
 
 /** 원본 파일 저장 설정. 컨테이너 없이 실제 설정 파일을 읽는다. */
 class StoragePropertiesTest {
+
+    private static final Map<String, String> VALID = Map.of(
+            "path", "./data/files",
+            "max-files-per-post", "10");
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
@@ -59,6 +69,54 @@ class StoragePropertiesTest {
                 .withPropertyValues("FILE_STORAGE_PATH=./build/storage-test")
                 .run(context -> assertThat(context.getBean(PostFileStorage.class).resolve("key"))
                         .isEqualTo(Path.of("build", "storage-test", "key").toAbsolutePath()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"path, path", "max-files-per-post, maxFilesPerPost"})
+    void failsToStartWhenKeyIsMissing(String key, String field) {
+        Map<String, String> values = new LinkedHashMap<>(VALID);
+        values.remove(key);
+
+        assertRejected(values, field);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1"})
+    void failsToStartWithNonPositiveFileCount(String count) {
+        Map<String, String> values = new LinkedHashMap<>(VALID);
+        values.put("max-files-per-post", count);
+
+        assertRejected(values, "maxFilesPerPost");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"max-files-per-post, 1", "path, build/storage-test"})
+    void startsWithAllowedValue(String key, String value) {
+        Map<String, String> values = new LinkedHashMap<>(VALID);
+        values.put(key, value);
+
+        boundOnly(values).run(context ->
+                assertThat(context).hasNotFailed().hasSingleBean(StorageProperties.class));
+    }
+
+    /** 설정 파일을 읽지 않아 넘긴 값만 묶는다. */
+    private static ApplicationContextRunner boundOnly(Map<String, String> values) {
+        return new ApplicationContextRunner()
+                .withUserConfiguration(Settings.class)
+                .withPropertyValues(values.entrySet().stream()
+                        .map(entry -> "easy-policy.storage." + entry.getKey() + "=" + entry.getValue())
+                        .toArray(String[]::new));
+    }
+
+    private static void assertRejected(Map<String, String> values, String field) {
+        boundOnly(values).run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).rootCause()
+                    .isInstanceOfSatisfying(BindValidationException.class, failure ->
+                            assertThat(failure.getValidationErrors().getAllErrors())
+                                    .extracting(error -> ((FieldError) error).getField())
+                                    .containsExactly(field));
+        });
     }
 
     @EnableConfigurationProperties(StorageProperties.class)

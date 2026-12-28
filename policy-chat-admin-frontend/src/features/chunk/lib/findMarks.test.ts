@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { findChunkMarks, findQueryMarks } from './findMarks';
+import { findChunkMarks, findChunkStart, findQueryMarks } from './findMarks';
 
 const items = ['제1조', ' ', '(목적) 이 규정은', '연차', '휴가를 정한다.', '제2조(범위)', '모든 임직원', '표', '연차휴가'];
 
@@ -37,6 +37,22 @@ it('고친 줄에서 남은 단어 묶음은 표시하고 고친 단어가 있�
 it('일부 줄만 있는 쪽에서 없는 줄의 단어가 다른 글에 있어도 표시하지 않는다', () => {
   const page = ['근무 시간은 아홉 시부터이다', '수', '출장비는 따로 정한다'];
   expect([...findChunkMarks(page, '근무 시간은 아홉 시부터이다\n수 당직 근무의 보상 기준은 따로 정한다')]).toEqual([0]);
+});
+
+it('첫 두 단어가 짧고 바로 이어지지 않아도 더 긴 묶음이 있으면 찾는다', () => {
+  const page = ['머리말 안내', '이 수 당직비를 지급'];
+  expect([...findChunkMarks(page, '이 수 당직비를 지급 없는말')]).toEqual([1]);
+});
+
+it('청크의 시작은 본문 순서로 처음 찾은 글의 조각이다', () => {
+  const page = ['가상 사내 규정집', '제2조(범위)', '둘째 조의 첫 문장이다'];
+  expect(findChunkStart(page, '제2조(범위)\n둘째 조의 첫 문장이다\n가상 사내 규정집')).toBe(1);
+  expect(findChunkStart(page, '쪽에 없는 엉뚱한 글')).toBeUndefined();
+});
+
+it('절반 이하라 버린 묶음은 청크의 시작이 아니다', () => {
+  const page = ['없는 줄의 조각', '나중에 찾을 줄'];
+  expect(findChunkStart(page, '없는 줄의 아주 길고 긴 지어낸 설명 문장\n나중에 찾을 줄')).toBe(1);
 });
 
 it('없는 줄에서 단어 하나만 다른 글에 있으면 표시하지 않는다', () => {

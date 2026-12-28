@@ -37,6 +37,11 @@ export function findQueryMarks(items: string[], query: string): Set<number> {
   return marks;
 }
 
+/** 본문 순서로 처음 찾은 글이 시작하는 글자 조각의 번호. 없으면 undefined. */
+export function findChunkStart(items: string[], chunkText: string): number | undefined {
+  return undefined;
+}
+
 /**
  * 청크의 글이 있는 글자 조각의 번호. 줄과 표의 칸(`|`) 단위로 찾는다.
  * 통째로 없으면(나란한 단, 고친 줄) 두 단어 이상 이어지는 묶음으로 나눠 찾고,

@@ -125,7 +125,7 @@ export default function PdfViewer({ url, selection }: Props) {
         <div ref={areaRef}>
           {pdf === undefined && <p className="py-16 text-center text-sm text-muted-foreground">원본을 여는 중...</p>}
           {pdf === null && <p className="py-16 text-center text-sm text-destructive">원본을 열지 못했습니다.</p>}
-          {pdf && <PdfPageView pdf={pdf} page={page} zoom={zoom} width={width} chunkText={chunkText} query={query} />}
+          {pdf && <PdfPageView pdf={pdf} page={page} zoom={zoom} width={width} chunkText={chunkText} pageStart={selection?.pageStart} query={query} />}
         </div>
       </div>
     </>

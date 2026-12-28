@@ -1,0 +1,5 @@
+{
+  "status": "applied",
+  "at": "2026-12-28T03:56:21.220Z",
+  "report": "[\"abc9f969d589eaf14\",\"followups-apply\",[\"file-delete-after-commit\",\"job-polling-watcher-rule\",\"post-delete-es-cleanup\"],[\"docs/project/backend/01-api-contract.md\",\"docs/project/backend/03-indexing-and-publication.md\",\"docs/project/database/postgresql/01-data-model.md\",\"policy-chat-admin-frontend/.claude/rules/data/01-fetch.md\"]]"
+}

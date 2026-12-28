@@ -219,6 +219,18 @@ class ElasticsearchHybridSearchTest {
     }
 
     @Test
+    void 다른_핵심_청크가_관련_청크에_해당하면_빼지_않고_돌려준다() {
+        ChunkDocument first = chunk(1, 10).relations(20).build();
+        ChunkDocument second = chunk(1, 20).build();
+        ChunkDocument child = chunk(1, 30).parent(10).type("TABLE").build();
+        index(List.of(first, second, child));
+
+        List<ChunkDocument> related = searchPort.findRelated(scope(1L), List.of(first, second, child));
+
+        assertThat(related).extracting(ChunkDocument::chunkId).containsExactlyInAnyOrder(20L, 30L);
+    }
+
+    @Test
     void 최상위끼리는_형제로_보지_않는다() {
         ChunkDocument core = chunk(1, 40).build();
         index(List.of(core,

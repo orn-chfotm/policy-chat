@@ -49,6 +49,7 @@ public interface SearchPort {
     /**
      * 핵심 청크마다 같은 글 안에서 관계 대상, 부모, 직접 자식(표·예외·공통), 공통 형제를 한 단계만 찾는다. 검색은 한
      * 번이고 {@code scope} 조건을 건다. 글이나 핵심 청크가 없으면 ES를 부르지 않고 빈 결과다. 순서는 정하지 않는다.
+     * 다른 핵심 청크가 관련 청크에 해당하면 빼지 않고 돌려준다. 중복 제거는 호출하는 쪽이 한다.
      */
     List<ChunkDocument> findRelated(SearchScope scope, List<ChunkDocument> cores);
 

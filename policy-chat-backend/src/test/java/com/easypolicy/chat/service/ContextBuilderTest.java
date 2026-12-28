@@ -64,6 +64,30 @@ class ContextBuilderTest {
     }
 
     @Test
+    void 예산에서_빠진_핵심_청크에서만_나온_관련_청크는_넣지_않는다() {
+        ChunkDocument first = sized(1, 60);
+        ChunkDocument second = sized(chunk(1, 2).relations(4), 41);
+        ChunkDocument third = sized(chunk(1, 3).relations(5), 10);
+
+        List<ContextChunk> result = builder(100).build(cores(first, second, third), List.of(sized(4, 5), sized(5, 5)));
+
+        assertThat(ids(result)).containsExactly(1L);
+    }
+
+    @Test
+    void 예산에서_빠진_핵심_청크가_남은_핵심의_관련_청크면_관련_청크로_넣는다() {
+        ChunkDocument first = sized(chunk(1, 1).relations(3), 60);
+        ChunkDocument second = sized(chunk(1, 2).relations(4), 41);
+        ChunkDocument third = sized(3, 10);
+
+        List<ContextChunk> result = builder(100).build(cores(first, second, third), List.of(third, sized(4, 5)));
+
+        assertThat(ids(result)).containsExactly(1L, 3L);
+        assertThat(result).extracting(ContextChunk::core).containsExactly(true, false);
+        assertThat(result).extracting(ContextChunk::vectorScore).containsExactly(0.9, null);
+    }
+
+    @Test
     void 관련_청크부터_빠지고_핵심_청크는_남는다() {
         ChunkDocument first = sized(chunk(1, 1).relations(3), 60);
         ChunkDocument second = sized(2, 30);

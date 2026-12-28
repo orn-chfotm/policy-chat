@@ -3,18 +3,19 @@
 - task: `followups` / 통합 브랜치: `develop-followups` (`develop` 5985f9d에서 생성) / design: `none`
 - 기준: [기획](../pm/2026-12-28-followups.md)
 - 검증한 코드 커밋: `c719365`
-- **상태: 중간 보고.** B1, B3~B6은 끝났다. B2는 CTO 반영을 기다린다. 최종본이 아니므로 아직 리뷰 대상이 아니다.
+- **상태: 최종본.** B1~B6을 모두 마쳤다. `d431f99`에서 B2와 제안 처리 기록을 더했고, 마지막 커밋은 이 보고서만 고쳤다.
 
 ## 1. 작업 분리와 진행
 
-| PA (`integrated`) | 범위 | 커밋 | hook 판정 |
+| 담당 | 범위 | 커밋 | hook 판정 |
 |---|---|---|---|
-| PA1 | B1, B5, B6 | B5 red `cf9c806` → 구현 `c064906`, B1 `e7615b5`, B6 `c78bcdf` → 병합 `ba690f7` | ✅ 12:40:36 |
-| PA2 | B3, B4 | B3 `d83ffa6`, B4 red `490e8a7` → 구현 `bca6b69` → 병합 `c719365` | ✅ 12:10:58 |
+| PA1 (`integrated`) | B1, B5, B6 | B5 red `cf9c806` → 구현 `c064906`, B1 `e7615b5`, B6 `c78bcdf` → 병합 `ba690f7` | ✅ 12:40:36 |
+| PA2 (`integrated`) | B3, B4 | B3 `d83ffa6`, B4 red `490e8a7` → 구현 `bca6b69` → 병합 `c719365` | ✅ 12:10:58 |
+| CTO | B2, 제안 3건 처리 | PL이 `d431f99`로 커밋 | ✅ 12:56:21 |
 
-- 병합 충돌, 재호출, 자동 수정, 테스트 보완은 없었다.
+- 병합 충돌, PA 재호출, 자동 수정, 테스트 보완은 없었다.
 - 테스트 커밋이 구현보다 앞서고, 그 뒤 같은 테스트 파일은 바뀌지 않았다.
-- `git diff --name-only develop HEAD`에 보호 경로는 없다. BE 운영 코드는 `PostFileStorage.java`만 바뀌었다.
+- PA 브랜치에 보호 경로 변경은 없었다. 통합 브랜치의 보호 경로 변경은 CTO가 승인된 제안대로 고친 `01-fetch.md` 하나다. BE 운영 코드는 `PostFileStorage.java`만 바뀌었다.
 - 두 PA의 worktree와 브랜치는 지웠다. `worktrees/agent-a88fe54a034f6dd27`은 이 작업 전부터 있던 폴더라 두었다.
 
 ## 2. 수용 기준
@@ -22,7 +23,7 @@
 | # | 결과 | 근거 |
 |---|---|---|
 | B1-1, B1-2 | 충족 | `deleteAndPublishSwitchNeverActivateDeletedPost`가 409와 `$.code`를 확인한다. import 순서는 diff로 확인 |
-| B2-1 | **대기** | CTO가 반영한다 |
+| B2-1 | 충족 | 이전 파일의 3절만 승인된 "변경 후 (3절 전문)"으로 바꾼 결과가 현재 파일과 같다(줄바꿈 문자만 맞추고 스크립트로 비교) |
 | B3-1 | 충족 | 루트와 두 하위 폴더에서 `git check-ignore -v`로 확인. 추적 중인 `.DS_Store` 없음 |
 | B4-1, B4-2 | 충족 | `usePublishPost.test.ts` 4개 |
 | B4-3 | 충족 | 코드 확인. `getRandomValues` 16바이트를 16진수 32자로 바꾼다 |
@@ -31,7 +32,7 @@
 | B6-1 | 충족 | `PostDeleteApiTest.postponesFailedCleanupOfDeletedPostAndRemovesItLater` |
 | B6-2 | 충족 | `PostDeleteApiTest.cleanupWorkerRemovesLeftoverDocumentsOfDeletedFailedPost` |
 | 공통 | 충족 | 4절 |
-| 마무리 | **대기** | CTO 반영과 `result.json` 3개 커밋이 남았다 |
+| 마무리 | 충족 | `job-polling-watcher-rule`, `file-delete-after-commit`, `post-delete-es-cleanup`이 `applied`이고, 기획 4절의 커밋 대상이 모두 브랜치에 있다 |
 
 ## 3. 테스트가 결함을 잡는지 (PA1·PA2 실행)
 
@@ -55,14 +56,15 @@
 | `BE_INTERNAL_URL=http://127.0.0.1:8080 npm run build` | 0 | |
 | `./gradlew build` | 0 | 테스트 291개, 실패 0, 건너뜀 4(실제 Ollama를 쓰는 테스트) |
 
+- `c719365` 뒤에 바뀐 것은 `01-fetch.md`와 `docs/reports/`뿐이다(`git diff`로 확인). 코드가 같으므로 위 증거를 재사용했고 다시 실행하지 않았다.
 - FE 테스트는 병렬 수를 4로 줄여 실행했다. 기본 병렬에서는 `PostEditor.view.test.tsx`가 5초 제한을 간헐적으로 넘는다(`develop`에도 있는 문제). 기본 `npm test`는 이번에 실행하지 않았다.
-- **로컬 실행 확인은 생략했다.** 로컬 Compose를 사용자가 `develop-pdf-highlight` 검수에 쓰고 있어 다시 빌드하거나 데이터를 바꿀 수 없었다. 그래서 기획 T-6의 "로컬 발행 확인"은 하지 않았다. 발행 키는 단위 테스트로만 확인했다.
+- **로컬 실행 확인은 생략했다.** 로컬 Compose를 사용자가 `develop-pdf-highlight` 검수에 쓰고 있어 다시 빌드하거나 데이터를 바꿀 수 없었다. 발행 키는 단위 테스트로만 확인했다. 기획 T-6의 로컬 발행 확인은 그 검수가 끝난 뒤 메인 세션이 한다.
 
 ## 5. 남은 순서
 
-1. CTO가 B2를 반영하고 `job-polling-watcher-rule`, `file-delete-after-commit`, `post-delete-es-cleanup`을 `applied`로 보고한다.
-2. PL이 `01-fetch.md`와 `result.json` 3개를 커밋하고 최종본을 보고한다.
-3. Reviewer → 사용자 검수 → `develop` 병합.
+1. Reviewer가 최종본을 리뷰한다.
+2. pdf-highlight 검수가 끝나면 메인 세션이 로컬에서 발행을 확인한다.
+3. 사용자 검수 뒤 `develop`에 병합한다.
 
 ## 6. 사용자 검수 항목
 
@@ -72,6 +74,7 @@
 
 - B1, B6 테스트가 결함을 실제로 잡는지(3절).
 - B6-2에서 글을 지울 때 정리 기록이 이미 있다(첫 정리가 실패해 미뤄진 기록). 기록이 없을 때 새로 만드는 경로는 기존 `createsCleanupRecordDueNowWhenPostHadIndexingJob`이 확인한다.
+- B5의 로그는 제안서의 "예외 종류"를 빼고 `storage_key`만 남긴다. 기획 고려점에 적힌 사용자 승인에 따른 것이다.
 - 필수 리뷰 대상은 없다. 색인 쪽은 테스트만 더했다.
 
 ## 8. 시간 (KST, 2026-12-28)
@@ -82,3 +85,6 @@
 | PA2 구현·검증 | 11:59~12:10 |
 | PA1 구현·검증 | 11:59~12:40 |
 | PL 병합·FE 검증 / BE 빌드 | 12:41~12:43 / 12:43~12:52 |
+| CTO 반영 / PL 마무리 시작 | 12:55~12:56 / 12:56 |
+
+- 마무리 중 `guard-protected.js`가 PL 명령을 한 번 차단했다. `result.json`의 커밋과 보고서 수정을 한 명령에 넣은 것이 원인으로 보인다. 커밋만 따로 실행했고 `result.json` 내용은 고치지 않았다.

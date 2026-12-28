@@ -9,4 +9,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("easy-policy.chat")
 public record ChatProperties(int contextTokens) {
+    public ChatProperties {
+        if (contextTokens <= 0) {
+            throw new IllegalArgumentException("easy-policy.chat.context-tokens는 양수여야 한다");
+        }
+    }
 }

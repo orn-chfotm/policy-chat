@@ -3,7 +3,12 @@ package com.easypolicy.chat.service;
 import com.easypolicy.chat.dto.ContextChunk;
 import com.easypolicy.search.port.ChunkDocument;
 import com.easypolicy.search.service.RankedChunk;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +27,60 @@ public class ContextBuilder {
      * 청크와 똑같이 다룬다. 중복 제거에서 핵심은 결과에 들어간 핵심만 뜻한다.
      */
     public List<ContextChunk> build(List<RankedChunk> cores, List<ChunkDocument> related) {
-        return List.of();
+        List<ContextChunk> result = new ArrayList<>();
+        Set<String> added = new HashSet<>();
+        int remaining = properties.contextTokens();
+        for (RankedChunk core : cores) {
+            int tokens = tokens(core.chunk());
+            if (tokens > remaining) {
+                break;
+            }
+            remaining -= tokens;
+            result.add(new ContextChunk(true, core.chunk(), core.vectorScore()));
+            added.add(core.chunk().documentId());
+        }
+        List<ChunkDocument> included = result.stream().map(ContextChunk::chunk).toList();
+        for (ChunkDocument core : included) {
+            List<ChunkDocument> linked = related.stream()
+                    .filter(chunk -> relationOrder(core, chunk) != null)
+                    .sorted(Comparator.comparing((ChunkDocument chunk) -> relationOrder(core, chunk))
+                            .thenComparing(ChunkDocument::chunkId))
+                    .toList();
+            for (ChunkDocument chunk : linked) {
+                int tokens = tokens(chunk);
+                if (tokens <= remaining && added.add(chunk.documentId())) {
+                    remaining -= tokens;
+                    result.add(new ContextChunk(false, chunk, null));
+                }
+            }
+        }
+        return result;
+    }
+
+    /** {@code core}의 관련 청크가 아니면 null이고, 맞으면 작을수록 앞에 둔다. */
+    private static Integer relationOrder(ChunkDocument core, ChunkDocument chunk) {
+        if (!core.postId().equals(chunk.postId())) {
+            return null;
+        }
+        if (core.relations().stream().anyMatch(r -> r.targetChunkId().equals(chunk.chunkId()))) {
+            return 0;
+        }
+        if (core.chunkId().equals(chunk.parentId()) && ChunkDocument.EXTENSION_CHILD_TYPES.contains(chunk.type())) {
+            return 1;
+        }
+        if (core.parentId() != null && Objects.equals(core.parentId(), chunk.parentId())
+                && ChunkDocument.COMMON_RULE_TYPE.equals(chunk.type()) && !core.chunkId().equals(chunk.chunkId())) {
+            return 2;
+        }
+        return chunk.chunkId().equals(core.parentId()) ? 3 : null;
+    }
+
+    // 로컬 qwen3.5:4b로 잰 값이 글자당 0.50~1.00토큰이라 코드 포인트 수를 토큰 수의 상한으로 쓴다
+    private static int tokens(ChunkDocument chunk) {
+        return length(chunk.title()) + length(chunk.breadcrumbText()) + length(chunk.content());
+    }
+
+    private static int length(String text) {
+        return text == null ? 0 : text.codePointCount(0, text.length());
     }
 }

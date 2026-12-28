@@ -69,7 +69,7 @@ public class BoardService {
 
     /** 발행 글이 있는 모든 게시판의 발행 글 id. 게시판 상태({@code INACTIVE})는 따지지 않는다. 없으면 빈 목록이다. */
     public List<Long> getActivePostIds() {
-        return List.of();
+        return boardRepository.findByActivePostIdNotNull().stream().map(Board::getActivePostId).toList();
     }
 
     /**

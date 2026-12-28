@@ -26,6 +26,8 @@ easy-policy:
       model: bge-m3
       digest: 7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab
       timeout: 5m
+  chat:
+    context-tokens: 4000 # 모델에 줄 검색 원문의 토큰 예산. 운영 초기값 2K~4K의 상한
   indexing:
     enabled: true
     poll-delay: 1s

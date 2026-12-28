@@ -4,21 +4,25 @@ import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.Conflicts;
 import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import co.elastic.clients.elasticsearch._types.FieldValue;
+import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
+import co.elastic.clients.elasticsearch.core.msearch.MultiSearchResponseItem;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
 import co.elastic.clients.transport.TransportException;
 import com.easypolicy.search.port.ChunkDocument;
 import com.easypolicy.search.port.HybridHits;
+import com.easypolicy.search.port.SearchHit;
+import com.easypolicy.search.port.SearchPort;
 import com.easypolicy.search.port.SearchScope;
 import com.easypolicy.search.port.SearchException;
 import com.easypolicy.search.port.SearchException.Reason;
-import com.easypolicy.search.port.SearchPort;
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +43,20 @@ public class ElasticsearchSearchAdapter implements SearchPort {
     private static final int BULK_SIZE = 500;
     private static final int PAGE_SIZE = 1000;
     private static final int REPORTED_ITEMS = 5;
+    private static final int SEARCH_SIZE = 20;
+    private static final int NUM_CANDIDATES = 100;
+    // 조항 번호가 일치하면 본문 낱말만 맞은 청크보다 앞서게 하는 값. 실제 규정으로 조정한 값은 아니다
+    private static final float CLAUSE_NO_BOOST = 10f;
+    // 핵심 청크 5개의 관계, 자식, 형제를 넉넉히 담는 상한
+    private static final int RELATED_LIMIT = 1000;
+    // keyword 필드라 사전 순이다. 순서가 실행마다 같으면 된다
+    private static final List<SortOptions> CHUNK_ORDER = List.of(
+            SortOptions.of(o -> o.field(f -> f.field("postId").order(SortOrder.Asc))),
+            SortOptions.of(o -> o.field(f -> f.field("chunkId").order(SortOrder.Asc))));
+    private static final List<SortOptions> HIT_ORDER = List.of(
+            SortOptions.of(o -> o.score(s -> s.order(SortOrder.Desc))),
+            CHUNK_ORDER.get(0),
+            CHUNK_ORDER.get(1));
 
     private static final String MAPPINGS = """
             {
@@ -153,26 +171,70 @@ public class ElasticsearchSearchAdapter implements SearchPort {
 
     @Override
     public HybridHits searchHybrid(SearchScope scope, String text, List<String> clauseNos, float[] vector) {
-        return new HybridHits(List.of(), List.of());
+        if (scope.postIds().isEmpty()) {
+            return new HybridHits(List.of(), List.of());
+        }
+        List<Query> filters = scopeFilters(scope);
+        Query lexical = lexicalQuery(filters, text, clauseNos);
+        List<Float> queryVector = queryVector(vector);
+        return call("검색", () -> {
+            var responses = client.msearch(m -> m.index(INDEX)
+                    .searches(s -> s
+                            .header(h -> h.allowPartialSearchResults(false))
+                            .body(b -> b.query(lexical)
+                                    .size(SEARCH_SIZE)
+                                    .sort(HIT_ORDER)
+                                    // 정렬 기준을 지정해도 _score를 돌려받는다
+                                    .trackScores(true)
+                                    .source(c -> c.filter(f -> f.excludes("embedding")))))
+                    .searches(s -> s
+                            .header(h -> h.allowPartialSearchResults(false))
+                            .body(b -> b.knn(k -> k.field("embedding")
+                                            .queryVector(queryVector)
+                                            .k(SEARCH_SIZE)
+                                            .numCandidates(NUM_CANDIDATES)
+                                            .filter(filters))
+                                    .size(SEARCH_SIZE)
+                                    .sort(HIT_ORDER)
+                                    .trackScores(true)
+                                    .source(c -> c.filter(f -> f.excludes("embedding"))))),
+                    ChunkDocument.class).responses();
+            checkItems(responses);
+            return new HybridHits(hits(responses.get(0)), hits(responses.get(1)));
+        });
     }
 
     @Override
     public List<ChunkDocument> findRelated(SearchScope scope, List<ChunkDocument> cores) {
-        return List.of();
+        if (scope.postIds().isEmpty() || cores.isEmpty()) {
+            return List.of();
+        }
+        Query query = Query.of(q -> q.bool(b -> b
+                .filter(scopeFilters(scope))
+                .should(cores.stream().map(ElasticsearchSearchAdapter::relatedQuery).toList())
+                .minimumShouldMatch("1")));
+        return call("관련 청크 조회", () -> {
+            var response = client.search(s -> s.index(INDEX)
+                    .query(query)
+                    .size(RELATED_LIMIT)
+                    // 상한에 걸려도 같은 청크가 남게 순서를 고정한다
+                    .sort(CHUNK_ORDER)
+                    .source(c -> c.filter(f -> f.excludes("embedding")))
+                    .allowPartialSearchResults(false), ChunkDocument.class);
+            checkShards("관련 청크 조회", response.shards().failed());
+            return response.hits().hits().stream().map(Hit::source).toList();
+        });
     }
 
     @Override
     public OptionalDouble findTopVectorScore(Long postId, float[] vector) {
-        List<Float> queryVector = new ArrayList<>(vector.length);
-        for (float value : vector) {
-            queryVector.add(value);
-        }
+        List<Float> queryVector = queryVector(vector);
         return call("벡터 검색", () -> {
             var hits = client.search(s -> s.index(INDEX)
                     .knn(k -> k.field("embedding")
                             .queryVector(queryVector)
-                            .k(20)
-                            .numCandidates(100)
+                            .k(SEARCH_SIZE)
+                            .numCandidates(NUM_CANDIDATES)
                             .filter(postQuery(postId)))
                     .size(1)
                     .source(c -> c.fetch(false))
@@ -202,6 +264,104 @@ public class ElasticsearchSearchAdapter implements SearchPort {
             throw new SearchException(rejected ? Reason.REJECTED : Reason.UNAVAILABLE,
                     "ES 문서 삭제가 남았다: failures=" + response.failures().size() + ", versionConflicts=" + conflicts);
         }
+    }
+
+    /** 발행 중인 글과 시행일 조건. 시작일은 당일을 포함하고 종료일은 당일을 제외하며, 없는 값은 제한하지 않는다. */
+    private static List<Query> scopeFilters(SearchScope scope) {
+        String date = scope.date().toString();
+        return List.of(
+                termsQuery("postId", scope.postIds()),
+                missingOr("effectiveFrom",
+                        Query.of(q -> q.range(r -> r.date(d -> d.field("effectiveFrom").lte(date))))),
+                missingOr("effectiveTo",
+                        Query.of(q -> q.range(r -> r.date(d -> d.field("effectiveTo").gt(date))))));
+    }
+
+    private static Query missingOr(String field, Query condition) {
+        return Query.of(q -> q.bool(b -> b
+                .should(s -> s.bool(n -> n.mustNot(m -> m.exists(e -> e.field(field)))))
+                .should(condition)
+                .minimumShouldMatch("1")));
+    }
+
+    private static Query lexicalQuery(List<Query> filters, String text, List<String> clauseNos) {
+        return Query.of(q -> q.bool(b -> {
+            b.filter(filters)
+                    .should(s -> s.multiMatch(m -> m.query(text).fields("title^2", "content", "breadcrumbText")))
+                    .minimumShouldMatch("1");
+            if (!clauseNos.isEmpty()) {
+                b.should(s -> s.terms(t -> t.field("clauseNo")
+                        .terms(v -> v.value(clauseNos.stream().map(FieldValue::of).toList()))
+                        .boost(CLAUSE_NO_BOOST)));
+            }
+            return b;
+        }));
+    }
+
+    /** 핵심 청크 하나의 관련 청크 조건. 모두 핵심 청크와 같은 글 안에서 찾는다. */
+    private static Query relatedQuery(ChunkDocument core) {
+        List<Long> linked = new ArrayList<>(core.relations().stream()
+                .map(ChunkDocument.Relation::targetChunkId)
+                .toList());
+        if (core.parentId() != null) {
+            linked.add(core.parentId());
+        }
+        List<Query> conditions = new ArrayList<>();
+        if (!linked.isEmpty()) {
+            conditions.add(termsQuery("chunkId", linked));
+        }
+        conditions.add(Query.of(q -> q.bool(b -> b
+                .filter(termQuery("parentId", core.chunkId()))
+                .filter(termsQuery("type", ChunkDocument.EXTENSION_CHILD_TYPES)))));
+        if (core.parentId() != null) {
+            conditions.add(Query.of(q -> q.bool(b -> b
+                    .filter(termQuery("parentId", core.parentId()))
+                    .filter(termQuery("type", ChunkDocument.COMMON_RULE_TYPE))
+                    .mustNot(termQuery("chunkId", core.chunkId())))));
+        }
+        return Query.of(q -> q.bool(b -> b
+                .filter(postQuery(core.postId()))
+                .filter(f -> f.bool(any -> any.should(conditions).minimumShouldMatch("1")))));
+    }
+
+    private static Query termQuery(String field, Object value) {
+        return Query.of(q -> q.term(t -> t.field(field).value(value.toString())));
+    }
+
+    private static Query termsQuery(String field, Collection<?> values) {
+        return Query.of(q -> q.terms(t -> t.field(field)
+                .terms(v -> v.value(values.stream().map(value -> FieldValue.of(value.toString())).toList()))));
+    }
+
+    private static List<Float> queryVector(float[] vector) {
+        List<Float> values = new ArrayList<>(vector.length);
+        for (float value : vector) {
+            values.add(value);
+        }
+        return values;
+    }
+
+    /** 검색 하나라도 실패했거나 일부 shard가 실패했으면 결과를 쓰지 않는다. */
+    private static void checkItems(List<MultiSearchResponseItem<ChunkDocument>> responses) {
+        var failures = responses.stream()
+                .filter(MultiSearchResponseItem::isFailure)
+                .map(MultiSearchResponseItem::failure)
+                .toList();
+        if (!failures.isEmpty()) {
+            Reason reason = failures.stream().allMatch(f -> reasonOf(f.status()) == Reason.UNAVAILABLE)
+                    ? Reason.UNAVAILABLE : Reason.REJECTED;
+            // error의 reason에는 질문 일부가 들어갈 수 있어 type까지만 쓴다
+            throw new SearchException(reason, "ES 검색 실패: " + failures.stream()
+                    .map(f -> "status=" + f.status() + " type=" + f.error().type())
+                    .toList());
+        }
+        responses.forEach(response -> checkShards("검색", response.result().shards().failed()));
+    }
+
+    private static List<SearchHit> hits(MultiSearchResponseItem<ChunkDocument> response) {
+        return response.result().hits().hits().stream()
+                .map(hit -> new SearchHit(hit.source(), hit.score()))
+                .toList();
     }
 
     private boolean indexExists() {

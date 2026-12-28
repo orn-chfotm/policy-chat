@@ -57,7 +57,7 @@ export function PostEditorView({ boardName, post, files, serverTree, initialJobs
   }
   const file = files.find(({ id }) => id === chosenFileId) ?? files[0];
   const selection = selected && source && source.fileId === file?.id
-    ? { key: selected.key, ...source, text: `${selected.title}\n${selected.content}` }
+    ? { key: selected.key, ...source, text: selected.content || selected.title }
     : null;
 
   return (

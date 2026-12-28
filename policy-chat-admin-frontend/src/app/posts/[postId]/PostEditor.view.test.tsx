@@ -13,6 +13,10 @@ import { PostEditorView } from './PostEditor.view';
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+// PdfViewer 대신 넘겨받은 찾을 글만 보인다
+vi.mock('next/dynamic', () => ({
+  default: () => ({ selection }: { selection: { text: string } | null }) => <output data-testid="pdf-text">{selection?.text}</output>,
+}));
 vi.mock('@/features/chunk/api/chunk.api', () => ({ saveChunkTree: vi.fn() }));
 vi.mock('@/features/post/api/post.api', () => ({ approvePost: vi.fn(), renamePost: vi.fn() }));
 vi.mock('@/features/job/api/job.api', () => ({ fetchParseJobs: vi.fn(async () => []), retryParseJob: vi.fn() }));
@@ -189,4 +193,22 @@ it('제목 저장을 기다리는 동안 입력한 청크 내용을 지우지 �
   await user.click(screen.getByRole('button', { name: '저장' }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   expect(save.mock.calls[0]![1]).toMatchObject({ updatedAt: LATER_AT, chunks: [{ content: '첫 본문!' }, {}] });
+});
+
+it('원본에서 찾을 글은 본문이 있으면 본문만, 없으면 제목이다', async () => {
+  const user = userEvent.setup();
+  const sources = [{ fileId: 3, pageStart: 1, pageEnd: 1 }];
+  const tree: ChunkTree = {
+    ...serverTree, chunks: [{ ...node(1, '목적', '첫 본문'), sources }, { ...node(2, '총칙', ''), sources }],
+  };
+  const files = [{ id: 3, originalName: '규정.pdf', pageCount: 1 }];
+  render(
+    <QueryClientProvider client={client}>
+      <PostEditorView boardName="인사" post={post} files={files} serverTree={tree} initialJobs={[]} initialIndexingJob={null} />
+    </QueryClientProvider>,
+  );
+  await user.click(content(1));
+  expect(screen.getByTestId('pdf-text').textContent).toBe('첫 본문');
+  await user.click(screen.getByLabelText('CHUNK-002 제목'));
+  expect(screen.getByTestId('pdf-text').textContent).toBe('총칙');
 });

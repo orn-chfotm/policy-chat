@@ -59,9 +59,6 @@ class RetrievalIntegrationTest extends ApiTest {
     RetrievalService retrievalService;
 
     @Autowired
-    ChatProperties chatProperties;
-
-    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -91,11 +88,6 @@ class RetrievalIntegrationTest extends ApiTest {
             transactionActive.add(TransactionSynchronizationManager.isActualTransactionActive());
             return List.of(vector(1));
         });
-    }
-
-    @Test
-    void 토큰_예산의_기본값은_4000이다() {
-        assertThat(chatProperties.contextTokens()).isEqualTo(4000);
     }
 
     @Test

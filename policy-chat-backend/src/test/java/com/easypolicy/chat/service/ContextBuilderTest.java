@@ -9,7 +9,10 @@ import com.easypolicy.search.service.RankedChunk;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** 관련 청크의 순서와 중복 제거, 토큰 예산. 한 청크의 토큰 수는 제목·breadcrumb·본문의 코드 포인트 수 합이다. */
+/**
+ * 관련 청크의 순서와 중복 제거, 토큰 예산. 1토큰을 1.5자(코드 포인트)로 어림한다. 한 청크의 토큰 수는 제목·breadcrumb·본문의
+ * 코드 포인트 수를 합한 뒤 한 번 올림한 값이다.
+ */
 class ContextBuilderTest {
 
     @Test
@@ -116,15 +119,26 @@ class ContextBuilderTest {
     }
 
     @Test
+    void 토큰_수는_올림해_딱_맞으면_들어가고_한_글자_더하면_1토큰_넘는다() {
+        // 90자 = 60토큰, 91자 = 61토큰
+        ChunkDocument exact = chunk(1, 1).title("가").breadcrumb("나").content("다".repeat(88)).build();
+        ChunkDocument over = chunk(1, 1).title("가").breadcrumb("나").content("다".repeat(89)).build();
+
+        assertThat(ids(builder(60).build(cores(exact), List.of()))).containsExactly(1L);
+        assertThat(builder(60).build(cores(over), List.of())).isEmpty();
+        assertThat(ids(builder(61).build(cores(over), List.of()))).containsExactly(1L);
+    }
+
+    @Test
     void 토큰_수는_코드_포인트로_세고_본문을_자르지_않는다() {
-        // 제목 1 + breadcrumb 1 + 보조 평면 문자 8개 = 10. UTF-16 길이로 세면 18이다
+        // 제목 1 + breadcrumb 1 + 보조 평면 문자 8개 = 10자 = 7토큰. UTF-16 길이(18)로 세면 12토큰이다
         String content = "𠀀".repeat(8);
         ChunkDocument core = chunk(1, 1).title("가").breadcrumb("나").content(content).build();
 
-        List<ContextChunk> result = builder(10).build(cores(core), List.of());
+        List<ContextChunk> result = builder(7).build(cores(core), List.of());
 
         assertThat(result).singleElement().satisfies(context -> assertThat(context.chunk()).isEqualTo(core));
-        assertThat(builder(9).build(cores(core), List.of())).isEmpty();
+        assertThat(builder(6).build(cores(core), List.of())).isEmpty();
     }
 
     private static ContextBuilder builder(int tokens) {
@@ -135,9 +149,9 @@ class ContextBuilderTest {
         return sized(chunk(1, chunkId), tokens);
     }
 
-    /** 제목 1, breadcrumb 1, 나머지를 본문으로 채워 토큰 수를 맞춘다. */
+    /** 전체 {@code tokens * 3 / 2}자(제목 1, breadcrumb 1, 나머지 본문)로 채워 정확히 {@code tokens}토큰을 만든다. */
     private static ChunkDocument sized(com.easypolicy.search.SearchFixtures.Builder builder, int tokens) {
-        return builder.title("가").breadcrumb("나").content("다".repeat(tokens - 2)).build();
+        return builder.title("가").breadcrumb("나").content("다".repeat(tokens * 3 / 2 - 2)).build();
     }
 
     private static List<RankedChunk> cores(ChunkDocument... chunks) {

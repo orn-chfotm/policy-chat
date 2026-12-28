@@ -37,6 +37,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import javax.sql.DataSource;
@@ -48,6 +49,7 @@ import javax.sql.DataSource;
  */
 @EnabledIfEnvironmentVariable(named = "RETRIEVAL_LIVE_QUESTIONS", matches = ".+")
 @SpringBootTest(classes = RetrievalLiveTest.Config.class)
+@ActiveProfiles("local") // 실제 로컬 설정으로 확인한다. 아래 동적 속성(읽기 전용 등)이 설정 파일보다 우선한다
 class RetrievalLiveTest {
 
     // 전체 애플리케이션을 띄우지 않는다. Flyway, 스케줄러, Worker를 읽지 않는다

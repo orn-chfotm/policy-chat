@@ -160,7 +160,8 @@ class RetrievalServiceTest {
 
     @Test
     void 예산을_1위가_넘어도_최고_벡터_점수는_남는다() {
-        ChunkDocument big = chunk(1, 1).content("가".repeat(5000)).build();
+        // 본문만 6001자 = 4001토큰이라 예산 4000을 넘는다
+        ChunkDocument big = chunk(1, 1).content("가".repeat(6001)).build();
         hits(List.of(), List.of(new SearchHit(big, 0.8)));
 
         RetrievedContext result = service().retrieve(QUESTION);

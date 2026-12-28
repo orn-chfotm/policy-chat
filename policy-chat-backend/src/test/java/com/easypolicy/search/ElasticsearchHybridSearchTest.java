@@ -227,7 +227,8 @@ class ElasticsearchHybridSearchTest {
 
         List<ChunkDocument> related = searchPort.findRelated(scope(1L), List.of(first, second, child));
 
-        assertThat(related).extracting(ChunkDocument::chunkId).containsExactlyInAnyOrder(20L, 30L);
+        // 10은 핵심 청크 30의 부모라 S-5의 "부모 청크 자신"에 해당한다
+        assertThat(related).extracting(ChunkDocument::chunkId).containsExactlyInAnyOrder(10L, 20L, 30L);
     }
 
     @Test

@@ -84,8 +84,13 @@ export function PdfPageView({ pdf, page, zoom, width, chunkText, query }: Props)
       div.classList.toggle('chunk-mark', chunkMarks.has(index));
       div.classList.toggle('search-mark', queryMarks.has(index));
     });
-    const first = Math.min(...(queryMarks.size > 0 ? queryMarks : chunkMarks));
-    layer.divs[first]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // 조각 번호는 화면 위치 순서가 아닐 수 있어 청크는 가장 위의 조각으로 간다. 빈 조각의 div는 화면에 붙지 않아 뺀다
+    const target = queryMarks.size > 0
+      ? layer.divs[Math.min(...queryMarks)]
+      : layer.divs
+          .filter((div, index) => chunkMarks.has(index) && div.isConnected)
+          .sort((a, b) => a.offsetTop - b.offsetTop)[0];
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [layer, chunkText, query]);
 
   return (

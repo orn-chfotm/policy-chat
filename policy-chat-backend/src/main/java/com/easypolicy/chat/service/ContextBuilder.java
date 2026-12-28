@@ -12,10 +12,17 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** 핵심 청크와 관련 청크의 중복을 없애고 토큰 예산 안에서 근거 목록을 만든다. */
+/**
+ * 핵심 청크와 관련 청크의 중복을 없애고 토큰 예산 안에서 근거 목록을 만든다. 토큰 수는 청크의 제목·breadcrumb·본문의 코드
+ * 포인트 합을 1토큰 = 1.5자로 올림한 어림값이다.
+ */
 @Component
 @RequiredArgsConstructor
 public class ContextBuilder {
+
+    // 1.5자를 정수 계산으로 나타낸 비율(3자 = 2토큰)
+    private static final int CHARS_PER_UNIT = 3;
+    private static final int TOKENS_PER_UNIT = 2;
 
     private final ChatProperties properties;
 
@@ -75,9 +82,10 @@ public class ContextBuilder {
         return chunk.chunkId().equals(core.parentId()) ? 3 : null;
     }
 
-    // 로컬 qwen3.5:4b로 잰 값이 글자당 0.50~1.00토큰이라 코드 포인트 수를 토큰 수의 상한으로 쓴다
+    // 어림값이라 숫자가 많은 표는 실제 토큰이 더 많을 수 있다(측정 예: 166자 표가 132토큰)
     private static int tokens(ChunkDocument chunk) {
-        return length(chunk.title()) + length(chunk.breadcrumbText()) + length(chunk.content());
+        int chars = length(chunk.title()) + length(chunk.breadcrumbText()) + length(chunk.content());
+        return (chars * TOKENS_PER_UNIT + CHARS_PER_UNIT - 1) / CHARS_PER_UNIT;
     }
 
     private static int length(String text) {

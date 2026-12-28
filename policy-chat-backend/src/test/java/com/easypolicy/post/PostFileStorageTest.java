@@ -8,6 +8,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.easypolicy.post.service.PostFileStorage;
+import com.easypolicy.post.service.StorageProperties;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -44,7 +45,7 @@ class PostFileStorageTest {
     void keepsStoreFailureAndWarnsWhenCleanupAlsoFails() {
         IOException storeFailure = new IOException("저장 실패 원인");
         List<String> deletedKeys = new ArrayList<>();
-        PostFileStorage storage = new PostFileStorage(root) {
+        PostFileStorage storage = new PostFileStorage(new StorageProperties(root, 10)) {
             @Override
             public void delete(String storageKey) {
                 deletedKeys.add(storageKey);
@@ -68,7 +69,7 @@ class PostFileStorageTest {
     @Test
     void leavesNoFileAndNoWarningWhenCleanupSucceeds() {
         IOException storeFailure = new IOException("저장 실패 원인");
-        PostFileStorage storage = new PostFileStorage(root);
+        PostFileStorage storage = new PostFileStorage(new StorageProperties(root, 10));
 
         Throwable thrown = catchThrowable(() -> storage.store(failingStream(storeFailure), "a.pdf",
                 "application/pdf"));

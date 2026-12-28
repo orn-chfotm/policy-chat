@@ -37,17 +37,71 @@ export function findQueryMarks(items: string[], query: string): Set<number> {
   return marks;
 }
 
-/** 청크의 각 줄이 있는 글자 조각의 번호. 관리자가 고쳐 원본과 달라진 줄은 표시하지 않는다. */
+/**
+ * 청크의 글이 있는 글자 조각의 번호. 줄과 표의 칸(`|`) 단위로 찾는다.
+ * 통째로 없으면(나란한 단, 고친 줄) 두 단어 이상 이어지는 묶음으로 나눠 찾고,
+ * 찾은 글자가 절반 이하면 이 쪽에 없는 줄로 보고 버린다. 흔한 단어 하나는 아무 데서나 맞기 때문이다.
+ */
 export function findChunkMarks(items: string[], chunkText: string): Set<number> {
-  const marks = new Set<number>();
   const { text, ends } = joinItems(items);
+  const found: { start: number; end: number }[] = [];
   let from = 0;
-  for (const line of chunkText.split('\n').map(normalize).filter(Boolean)) {
-    const at = line.length < MIN_LINE_LENGTH ? (text.startsWith(line, from) ? from : -1) : text.indexOf(line, from);
-    if (at !== -1) {
-      addItems(marks, ends, at, at + line.length);
-      from = at + line.length;
+
+  const isFree = (start: number, end: number) => found.every((used) => used.end <= start || used.start >= end);
+  const search = (target: string, start: number) => {
+    for (let at = text.indexOf(target, start); at !== -1; at = text.indexOf(target, at + 1)) {
+      if (isFree(at, at + target.length)) {
+        return at;
+      }
+    }
+    return -1;
+  };
+  /** 앞서 찾은 곳 뒤에서, 없으면 쪽 처음부터 아직 쓰지 않은 곳을 찾아 기록한다. */
+  const take = (target: string) => {
+    let at: number;
+    if (target.length < MIN_LINE_LENGTH) {
+      at = text.startsWith(target, from) && isFree(from, from + target.length) ? from : -1;
+    } else {
+      at = search(target, from);
+      if (at === -1) {
+        at = search(target, 0);
+      }
+    }
+    if (at === -1) {
+      return false;
+    }
+    from = at + target.length;
+    found.push({ start: at, end: from });
+    return true;
+  };
+
+  for (const part of chunkText.split(/[\n|]/)) {
+    const whole = normalize(part);
+    if (whole === '' || take(whole)) {
+      continue;
+    }
+    const words = part.split(/\s+/).map(normalize).filter(Boolean);
+    const before = { count: found.length, from };
+    let length = 0;
+    for (let start = 0; start < words.length;) {
+      let end = words.length;
+      while (end > start + 1 && !take(words.slice(start, end).join(''))) {
+        end -= 1;
+      }
+      if (end === start + 1) {
+        start += 1;
+      } else {
+        length += words.slice(start, end).join('').length;
+        start = end;
+      }
+    }
+    if (length * 2 <= whole.length) {
+      found.length = before.count;
+      from = before.from;
     }
   }
+
+  const marks = new Set<number>();
+  found.sort((a, b) => a.start - b.start).forEach(({ start, end }) => addItems(marks, ends, start, end));
   return marks;
 }

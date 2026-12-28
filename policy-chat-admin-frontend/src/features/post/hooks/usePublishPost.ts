@@ -6,6 +6,12 @@ import { handleRequestError } from '@/shared/api/handleRequestError';
 import { useRequest } from '@/shared/hooks/useRequest';
 import { publishPost } from '../api/post.api';
 
+// randomUUID는 보안 컨텍스트(HTTPS, localhost)에만 있어 http://<서버 IP> 접속에서도 되는 getRandomValues를 쓴다
+function createIdempotencyKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 /** @param onStarted 발행 요청을 받아 만든 색인 Job을 넘긴다 */
 export function usePublishPost<T>(postId: number, onStarted: (job: T) => void) {
   const { run, isPending } = useRequest();
@@ -14,7 +20,7 @@ export function usePublishPost<T>(postId: number, onStarted: (job: T) => void) {
   const onPublish = () =>
     run(
       async () => {
-        unansweredKey.current ??= crypto.randomUUID();
+        unansweredKey.current ??= createIdempotencyKey();
         const job = await publishPost<T>(postId, unansweredKey.current);
         unansweredKey.current = null;
         onStarted(job);

@@ -2,6 +2,7 @@ package com.easypolicy.parsing.service;
 
 import com.easypolicy.parsing.chunking.DraftChunker;
 import com.easypolicy.parsing.extract.ExtractedPdf;
+import com.easypolicy.parsing.extract.ParsingProperties;
 import com.easypolicy.parsing.extract.PdfExtractException;
 import com.easypolicy.parsing.extract.PdfExtractProcess;
 import com.easypolicy.parsing.service.ParseJobService.ParseTask;
@@ -12,21 +13,27 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.annotation.SchedulingConfigurer;
+import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.stereotype.Component;
 
 /** 대기 중인 추출 작업을 하나씩 처리한다. */
 @Component
 @RequiredArgsConstructor
-public class ParseWorker {
+public class ParseWorker implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(ParseWorker.class);
 
     private final ParseJobService parseJobService;
     private final PostFileStorage postFileStorage;
     private final PdfExtractProcess pdfExtractProcess;
+    private final ParsingProperties parsingProperties;
 
-    @Scheduled(fixedDelayString = "${easy-policy.parsing.poll-delay}")
+    @Override
+    public void configureTasks(ScheduledTaskRegistrar registrar) {
+        registrar.addFixedDelayTask(this::runPending, parsingProperties.pollDelay());
+    }
+
     void runPending() {
         // 워커가 하나라 지금 진행 중인 작업은 서버가 멈췄거나 결과를 저장하지 못해 남은 것이다
         parseJobService.recoverInterrupted();

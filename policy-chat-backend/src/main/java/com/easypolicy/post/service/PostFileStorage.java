@@ -37,7 +37,7 @@ public class PostFileStorage {
             Files.createDirectories(root);
             Files.copy(new DigestInputStream(input, digest), resolve(storageKey));
         } catch (IOException e) {
-            // 정리의 실패가 저장의 원래 예외를 가리지 않게 여기서 잡는다. PostFileCleaner는 이 클래스를 주입받아 쓸 수 없다
+            // 정리의 실패가 저장의 원래 예외를 가리지 않게 여기서 잡는다. PostFileCleaner가 이 클래스를 주입받으므로 여기서 쓰면 순환한다
             try {
                 delete(storageKey);
             } catch (RuntimeException cleanupFailure) {

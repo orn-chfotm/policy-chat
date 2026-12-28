@@ -1,0 +1,5 @@
+{
+  "status": "applied",
+  "at": "2026-12-28T00:55:31.382Z",
+  "report": "[\"abc9f969d589eaf14\",\"close-applied-proposals\",[\"post-copy-confirm\",\"post-delete-contract\",\"post-delete-dependency\",\"post-delete-source-fk\",\"post-delete-success-feedback\"],[\"docs/project/backend/01-api-contract.md\",\"docs/project/backend/02-post-and-chunking.md\",\"docs/project/backend/03-indexing-and-publication.md\",\"docs/project/database/postgresql/01-data-model.md\",\"docs/project/frontend/01-admin.md\",\"docs/project/overview/03-decisions.md\",\"docs/project/quality/02-test.md\",\"policy-chat-backend/.claude/rules/01-stack-and-structure.md\"]]"
+}

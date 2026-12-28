@@ -41,15 +41,27 @@ const onApprove = () =>
 ```
 
 ## 3. Job 폴링
-- 간격은 2.5초에서 시작한다. `SUCCESS`나 `FAILED`가 되면 멈춘다.
+- 간격은 2.5초에서 시작한다. 색인 Job은 `SUCCESS`·`FAILED`, 추출 Job은 `SUCCEEDED`·`FAILED`가 되면 멈춘다.
 - 끝나면 `router.refresh()`로 게시글 상태를 다시 그린다.
-- 진행률은 `processed / total`로 표시하고, 실패하면 단계와 오류, 재시도 버튼을 보인다.
+- 색인 Job의 진행률은 `processed / total`로 표시한다. 두 Job 모두 실패하면 단계와 오류, 재시도 버튼을 보인다.
+- 색인 Job은 루트 레이아웃의 감시기(`useIndexingWatcher`) 한 곳만 폴링한다. 화면은 `registerWatch`나 `watchSilentlyIfAbsent`로 Job을 감시 목록에 올리고, 같은 쿼리 키를 `enabled: false`로 읽기만 한다.
+- 추출 Job은 글 화면(`useParseJobs`)이 직접 폴링한다.
 
 ```ts
+// 색인 Job: 감시기가 폴링한다
+useQueries({
+  queries: entries.map(({ postId, jobId }) => indexingJobQuery(queryClient, postId, jobId)),
+});
+
+// 색인 Job: 글 화면은 같은 캐시를 읽기만 한다
+useQuery({ ...indexingJobQuery(queryClient, postId), initialData: initialJob, enabled: false });
+
+// 추출 Job: 글 화면이 폴링한다
 useQuery({
-  queryKey: ['job', jobId],
-  queryFn: () => getJob(jobId),
-  refetchInterval: (query) => (isFinished(query.state.data) ? false : 2500),
+  queryKey: ['parse-jobs', postId],
+  queryFn: () => fetchParseJobs(postId),
+  initialData: initialJobs,
+  refetchInterval: (query) => (query.state.data?.some(isInProgress) ? POLL_MS : false),
 });
 ```
 

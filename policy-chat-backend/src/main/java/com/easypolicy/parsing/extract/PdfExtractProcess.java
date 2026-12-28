@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -17,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * PDF 해석을 별도 Java 프로세스에서 실행한다. 잘못된 파일이 메모리나 시간을 다 써도 backend는 영향을 받지 않는다.
  */
 @Component
+@EnableConfigurationProperties(ParsingProperties.class)
 public class PdfExtractProcess {
 
     private static final String BOOT_LAUNCHER = "org.springframework.boot.loader.launch.PropertiesLauncher";
@@ -28,12 +29,10 @@ public class PdfExtractProcess {
     private final String maxHeap;
     private final Duration timeout;
 
-    public PdfExtractProcess(@Value("${easy-policy.parsing.max-pages}") int maxPages,
-            @Value("${easy-policy.parsing.max-heap}") String maxHeap,
-            @Value("${easy-policy.parsing.timeout}") Duration timeout) {
-        this.maxPages = maxPages;
-        this.maxHeap = maxHeap;
-        this.timeout = timeout;
+    public PdfExtractProcess(ParsingProperties properties) {
+        this.maxPages = properties.maxPages();
+        this.maxHeap = properties.maxHeap();
+        this.timeout = properties.timeout();
     }
 
     /**

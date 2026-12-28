@@ -37,17 +37,12 @@ export function findQueryMarks(items: string[], query: string): Set<number> {
   return marks;
 }
 
-/** 본문 순서로 처음 찾은 글이 시작하는 글자 조각의 번호. 없으면 undefined. */
-export function findChunkStart(items: string[], chunkText: string): number | undefined {
-  return undefined;
-}
-
 /**
- * 청크의 글이 있는 글자 조각의 번호. 줄과 표의 칸(`|`) 단위로 찾는다.
+ * 청크의 글을 줄과 표의 칸(`|`) 단위로 찾아 본문 순서대로 돌려준다.
  * 통째로 없으면(나란한 단, 고친 줄) 두 단어 이상 이어지는 묶음으로 나눠 찾고,
  * 찾은 글자가 절반 이하면 이 쪽에 없는 줄로 보고 버린다. 흔한 단어 하나는 아무 데서나 맞기 때문이다.
  */
-export function findChunkMarks(items: string[], chunkText: string): Set<number> {
+function findRanges(items: string[], chunkText: string) {
   const { text, ends } = joinItems(items);
   const found: { start: number; end: number }[] = [];
   let from = 0;
@@ -61,17 +56,16 @@ export function findChunkMarks(items: string[], chunkText: string): Set<number> 
     }
     return -1;
   };
-  /** 앞서 찾은 곳 뒤에서, 없으면 쪽 처음부터 아직 쓰지 않은 곳을 찾아 기록한다. */
-  const take = (target: string) => {
-    let at: number;
+  /** 앞서 찾은 곳 뒤에서, 없으면 쪽 처음부터 아직 쓰지 않은 곳. 짧은 글은 바로 이어지는 곳만 본다. */
+  const locate = (target: string) => {
     if (target.length < MIN_LINE_LENGTH) {
-      at = text.startsWith(target, from) && isFree(from, from + target.length) ? from : -1;
-    } else {
-      at = search(target, from);
-      if (at === -1) {
-        at = search(target, 0);
-      }
+      return text.startsWith(target, from) && isFree(from, from + target.length) ? from : -1;
     }
+    const at = search(target, from);
+    return at === -1 ? search(target, 0) : at;
+  };
+  const take = (target: string) => {
+    const at = locate(target);
     if (at === -1) {
       return false;
     }
@@ -89,15 +83,23 @@ export function findChunkMarks(items: string[], chunkText: string): Set<number> 
     const before = { count: found.length, from };
     let length = 0;
     for (let start = 0; start < words.length;) {
-      let end = words.length;
-      while (end > start + 1 && !take(words.slice(start, end).join(''))) {
-        end -= 1;
+      // 두 단어부터 늘린다. 앞부분이 없으면 더 긴 묶음도 없지만, 짧은 묶음은 이어지는 곳만 보므로 계속 늘린다
+      let longest = start;
+      for (let end = start + 2; end <= words.length; end += 1) {
+        const target = words.slice(start, end).join('');
+        if (locate(target) !== -1) {
+          longest = end;
+        } else if (target.length >= MIN_LINE_LENGTH) {
+          break;
+        }
       }
-      if (end === start + 1) {
+      if (longest === start) {
         start += 1;
       } else {
-        length += words.slice(start, end).join('').length;
-        start = end;
+        const target = words.slice(start, longest).join('');
+        take(target);
+        length += target.length;
+        start = longest;
       }
     }
     if (length * 2 <= whole.length) {
@@ -106,7 +108,20 @@ export function findChunkMarks(items: string[], chunkText: string): Set<number> 
     }
   }
 
+  return { ends, found };
+}
+
+/** 청크의 글이 있는 글자 조각의 번호. 번호 오름차순이다. */
+export function findChunkMarks(items: string[], chunkText: string): Set<number> {
+  const { ends, found } = findRanges(items, chunkText);
   const marks = new Set<number>();
   found.sort((a, b) => a.start - b.start).forEach(({ start, end }) => addItems(marks, ends, start, end));
   return marks;
+}
+
+/** 본문 순서로 처음 찾은 글이 시작하는 글자 조각의 번호. 없으면 undefined. */
+export function findChunkStart(items: string[], chunkText: string): number | undefined {
+  const { ends, found } = findRanges(items, chunkText);
+  const first = found[0];
+  return first && ends.findIndex((end) => end > first.start);
 }

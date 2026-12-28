@@ -11,6 +11,8 @@ easy-policy:
   ai:
     embedding:
       base-url: ${OLLAMA_EMBEDDING_URL:http://localhost:11434}
+  chat:
+    context-tokens: 2500 # 검색 원문의 토큰 예산. 로컬은 입력이 길수록 느려 작게 둔다
 
 management:
   endpoint:

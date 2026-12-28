@@ -71,7 +71,7 @@ it('0번 조각이 쪽 아래에 있어도 가장 위의 강조 조각으로 스
   const { container } = renderPage(footerChunk);
   await waitFor(() => expect(scrolled).toHaveLength(1));
   expect(marked(container)).toHaveLength(3);
-  expect(scrolled[0].textContent).toBe('첫째 지어낸 문장');
+  expect(scrolled[0]?.textContent).toBe('첫째 지어낸 문장');
 });
 
 it('화면에 붙지 않은 빈 조각은 스크롤 대상으로 고르지 않는다', async () => {
@@ -82,21 +82,21 @@ it('화면에 붙지 않은 빈 조각은 스크롤 대상으로 고르지 않�
   ];
   renderPage('지어낸 앞부분 지어낸 뒷부분');
   await waitFor(() => expect(scrolled).toHaveLength(1));
-  expect(scrolled[0].textContent).toBe('지어낸 앞부분');
+  expect(scrolled[0]?.textContent).toBe('지어낸 앞부분');
 });
 
 it('검색어가 있으면 첫 검색 조각으로 스크롤한다', async () => {
   layer.pieces = footerFirst;
   renderPage(footerChunk, '지어낸 문장');
   await waitFor(() => expect(scrolled).toHaveLength(1));
-  expect(scrolled[0].textContent).toBe('첫째 지어낸 문장');
+  expect(scrolled[0]?.textContent).toBe('첫째 지어낸 문장');
 });
 
 it('검색 조각은 위치가 아니라 번호가 가장 앞선 것으로 스크롤한다', async () => {
   layer.pieces = footerFirst;
   renderPage(footerChunk, '가상 바닥글');
   await waitFor(() => expect(scrolled).toHaveLength(1));
-  expect(scrolled[0].textContent).toBe('가상 바닥글 안내');
+  expect(scrolled[0]?.textContent).toBe('가상 바닥글 안내');
 });
 
 it('강조가 없으면 스크롤하지 않는다', async () => {

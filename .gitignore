@@ -11,6 +11,7 @@ node_modules/
 dist/
 **/.claude/settings.local.json
 worktrees/
+.DS_Store
 
 # hook이 자동으로 남기는 단계 기록
 docs/reports/steps/

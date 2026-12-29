@@ -466,7 +466,8 @@ class RetrievalServiceTest {
     }
 
     private static ContextBuilder builder() {
-        return new ContextBuilder(new ChatProperties(4000));
+        return new ContextBuilder(new ChatProperties(4000, 0.67, 1,
+                new ChatProperties.Queue(5, java.time.Duration.ofMinutes(5)), java.util.List.of()));
     }
 
     private static Clock clock() {

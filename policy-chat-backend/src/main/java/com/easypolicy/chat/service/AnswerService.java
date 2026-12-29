@@ -1,15 +1,26 @@
 package com.easypolicy.chat.service;
 
+import com.easypolicy.ai.port.ChatPort;
 import com.easypolicy.chat.dto.ChatAnswerResponse;
 import com.easypolicy.chat.dto.ChatQueryRequest;
 import com.easypolicy.chat.dto.ChatStage;
 import com.easypolicy.global.error.exception.ApplicationException;
+import com.easypolicy.post.service.PostFileService;
 import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 질문 하나의 검색, 답변 생성, 검증. 대기열과 SSE는 맡지 않는다. */
 @Service
+@RequiredArgsConstructor
 public class AnswerService {
+
+    private final RetrievalService retrievalService;
+    private final PromptBuilder promptBuilder;
+    private final ChatPort chatPort;
+    private final CitationValidator citationValidator;
+    private final PostFileService postFileService;
+    private final ChatProperties properties;
 
     /**
      * 검증이 끝난 답변 하나. 스레드가 interrupt되면 모델 호출을 끊고 끝낸다.

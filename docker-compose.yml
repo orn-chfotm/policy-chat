@@ -13,6 +13,7 @@ services:
       ES_URIS: http://elasticsearch:9200
       # 컨테이너 안의 localhost는 개발 PC가 아니다
       OLLAMA_EMBEDDING_URL: http://host.docker.internal:11434
+      OLLAMA_LLM_URL: http://host.docker.internal:11434
       FILE_STORAGE_PATH: /data/files
     volumes:
       - post-files:/data/files

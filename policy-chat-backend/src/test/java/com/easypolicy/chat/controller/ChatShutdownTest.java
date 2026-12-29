@@ -1,10 +1,11 @@
 package com.easypolicy.chat.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 import com.easypolicy.ApiTest;
 import com.easypolicy.chat.dto.ChatAnswerResponse;
-import com.easypolicy.chat.dto.ChatQueryRequest;
 import com.easypolicy.chat.dto.ChatStage;
 import com.easypolicy.chat.service.AnswerService;
 import java.util.concurrent.CompletableFuture;
@@ -12,6 +13,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -42,25 +44,22 @@ class ChatShutdownTest extends ApiTest {
     private AnswerService answerService;
 
     static AnswerService answerService() {
-        return new AnswerService() {
-            @Override
-            public ChatAnswerResponse answer(String requestId, ChatQueryRequest request,
-                    Consumer<ChatStage> progress) {
-                progress.accept(ChatStage.GENERATING);
-                STARTED.countDown();
-                try {
-                    RELEASE.await(60, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    INTERRUPTED.countDown();
-                    Thread.currentThread().interrupt();
-                }
-                return ChatAnswerResponse.noEvidence(requestId);
+        // AnswerService의 생성자 인자에 영향받지 않게 상속하지 않는다. requireSelectable은 아무것도 하지 않는다
+        AnswerService mock = Mockito.mock(AnswerService.class);
+        doAnswer(invocation -> {
+            String requestId = invocation.getArgument(0);
+            Consumer<ChatStage> progress = invocation.getArgument(2);
+            progress.accept(ChatStage.GENERATING);
+            STARTED.countDown();
+            try {
+                RELEASE.await(60, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                INTERRUPTED.countDown();
+                Thread.currentThread().interrupt();
             }
-
-            @Override
-            public void requireSelectable(ChatQueryRequest request) {
-            }
-        };
+            return ChatAnswerResponse.noEvidence(requestId);
+        }).when(mock).answer(any(), any(), any());
+        return mock;
     }
 
     @Test

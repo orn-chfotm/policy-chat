@@ -1,6 +1,7 @@
 package com.easypolicy.search.port;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 
@@ -52,6 +53,13 @@ public interface SearchPort {
      * 다른 핵심 청크가 관련 청크에 해당하면 빼지 않고 돌려준다. 중복 제거는 호출하는 쪽이 한다.
      */
     List<ChunkDocument> findRelated(SearchScope scope, List<ChunkDocument> cores);
+
+    /**
+     * {@code postId}의 청크 하나를 {@code scope}의 글과 시행일 조건을 건 검색으로 읽는다. ID로 바로 읽지 않는다. 조건에
+     * 맞는 청크가 없으면 비어 있고, {@code scope}에 글이 없으면 ES를 부르지 않고 비어 있다. {@code embedding}은 담지
+     * 않는다.
+     */
+    Optional<ChunkDocument> findChunk(SearchScope scope, Long postId, Long chunkId);
 
     /** 글의 문서를 kNN(k 20, num_candidates 100)으로 검색한 1위의 {@code _score}. 결과가 없으면 비어 있다. */
     OptionalDouble findTopVectorScore(Long postId, float[] vector);

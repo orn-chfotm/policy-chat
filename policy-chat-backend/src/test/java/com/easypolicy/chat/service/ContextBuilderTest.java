@@ -29,7 +29,7 @@ class ContextBuilderTest {
                 chunk(1, 110).parent(100).type("EXCEPTION").build());
 
         List<ContextChunk> result = builder(4000).build(
-                List.of(new RankedChunk(first, 0.9), new RankedChunk(second, null)), related);
+                List.of(new RankedChunk(first, 0.9), new RankedChunk(second, null)), related).chunks();
 
         assertThat(ids(result)).containsExactly(100L, 200L, 500L, 110L, 120L, 130L, 1L, 210L, 9L);
         assertThat(result).extracting(ContextChunk::core)
@@ -46,7 +46,7 @@ class ContextBuilderTest {
 
         List<ContextChunk> result = builder(4000).build(
                 List.of(new RankedChunk(first, 0.9), new RankedChunk(second, 0.8)),
-                List.of(second, parent, parent));
+                List.of(second, parent, parent)).chunks();
 
         assertThat(ids(result)).containsExactly(100L, 200L, 1L);
         assertThat(result).extracting(ContextChunk::core).containsExactly(true, true, false);
@@ -54,14 +54,15 @@ class ContextBuilderTest {
 
     @Test
     void 예산에_딱_맞으면_모두_넣는다() {
-        List<ContextChunk> result = builder(100).build(cores(sized(1, 60), sized(2, 40)), List.of());
+        List<ContextChunk> result = builder(100).build(cores(sized(1, 60), sized(2, 40)), List.of()).chunks();
 
         assertThat(ids(result)).containsExactly(1L, 2L);
     }
 
     @Test
     void 핵심_청크가_예산을_넘으면_그_뒤_순위까지_뺀다() {
-        List<ContextChunk> result = builder(100).build(cores(sized(1, 60), sized(2, 41), sized(3, 10)), List.of());
+        List<ContextChunk> result = builder(100)
+                .build(cores(sized(1, 60), sized(2, 41), sized(3, 10)), List.of()).chunks();
 
         assertThat(ids(result)).containsExactly(1L);
     }
@@ -72,7 +73,8 @@ class ContextBuilderTest {
         ChunkDocument second = sized(chunk(1, 2).relations(4), 41);
         ChunkDocument third = sized(chunk(1, 3).relations(5), 10);
 
-        List<ContextChunk> result = builder(100).build(cores(first, second, third), List.of(sized(4, 5), sized(5, 5)));
+        List<ContextChunk> result = builder(100)
+                .build(cores(first, second, third), List.of(sized(4, 5), sized(5, 5))).chunks();
 
         assertThat(ids(result)).containsExactly(1L);
     }
@@ -83,7 +85,8 @@ class ContextBuilderTest {
         ChunkDocument second = sized(chunk(1, 2).relations(4), 41);
         ChunkDocument third = sized(3, 10);
 
-        List<ContextChunk> result = builder(100).build(cores(first, second, third), List.of(third, sized(4, 5)));
+        List<ContextChunk> result = builder(100)
+                .build(cores(first, second, third), List.of(third, sized(4, 5))).chunks();
 
         assertThat(ids(result)).containsExactly(1L, 3L);
         assertThat(result).extracting(ContextChunk::core).containsExactly(true, false);
@@ -95,7 +98,7 @@ class ContextBuilderTest {
         ChunkDocument first = sized(chunk(1, 1).relations(3), 60);
         ChunkDocument second = sized(2, 30);
 
-        List<ContextChunk> result = builder(100).build(cores(first, second), List.of(sized(3, 11)));
+        List<ContextChunk> result = builder(100).build(cores(first, second), List.of(sized(3, 11))).chunks();
 
         assertThat(ids(result)).containsExactly(1L, 2L);
     }
@@ -104,7 +107,7 @@ class ContextBuilderTest {
     void 안_들어가는_관련_청크는_건너뛰고_다음_것을_넣는다() {
         ChunkDocument core = sized(chunk(1, 1).relations(2, 3), 60);
 
-        List<ContextChunk> result = builder(100).build(cores(core), List.of(sized(2, 41), sized(3, 40)));
+        List<ContextChunk> result = builder(100).build(cores(core), List.of(sized(2, 41), sized(3, 40))).chunks();
 
         assertThat(ids(result)).containsExactly(1L, 3L);
     }
@@ -114,8 +117,8 @@ class ContextBuilderTest {
         ChunkDocument core = sized(chunk(1, 1).relations(2), 101);
         ChunkDocument small = sized(2, 10);
 
-        assertThat(ids(builder(101).build(cores(core), List.of()))).containsExactly(1L);
-        assertThat(builder(100).build(cores(core, sized(3, 10)), List.of(small))).isEmpty();
+        assertThat(ids(builder(101).build(cores(core), List.of()).chunks())).containsExactly(1L);
+        assertThat(builder(100).build(cores(core, sized(3, 10)), List.of(small)).chunks()).isEmpty();
     }
 
     @Test
@@ -124,9 +127,9 @@ class ContextBuilderTest {
         ChunkDocument exact = chunk(1, 1).title("가").breadcrumb("나").content("다".repeat(88)).build();
         ChunkDocument over = chunk(1, 1).title("가").breadcrumb("나").content("다".repeat(89)).build();
 
-        assertThat(ids(builder(60).build(cores(exact), List.of()))).containsExactly(1L);
-        assertThat(builder(60).build(cores(over), List.of())).isEmpty();
-        assertThat(ids(builder(61).build(cores(over), List.of()))).containsExactly(1L);
+        assertThat(ids(builder(60).build(cores(exact), List.of()).chunks())).containsExactly(1L);
+        assertThat(builder(60).build(cores(over), List.of()).chunks()).isEmpty();
+        assertThat(ids(builder(61).build(cores(over), List.of()).chunks())).containsExactly(1L);
     }
 
     @Test
@@ -135,10 +138,80 @@ class ContextBuilderTest {
         String content = "𠀀".repeat(8);
         ChunkDocument core = chunk(1, 1).title("가").breadcrumb("나").content(content).build();
 
-        List<ContextChunk> result = builder(7).build(cores(core), List.of());
+        List<ContextChunk> result = builder(7).build(cores(core), List.of()).chunks();
 
         assertThat(result).singleElement().satisfies(context -> assertThat(context.chunk()).isEqualTo(core));
-        assertThat(builder(6).build(cores(core), List.of())).isEmpty();
+        assertThat(builder(6).build(cores(core), List.of()).chunks()).isEmpty();
+    }
+
+    @Test
+    void 모두_들어가면_필수_근거가_빠지지_않은_것이다() {
+        ChunkDocument core = sized(chunk(1, 1).exceptionRelations(2), 60);
+
+        assertThat(builder(100).build(cores(core), List.of(sized(2, 40))).essentialDropped()).isFalse();
+    }
+
+    @Test
+    void 핵심_청크가_예산에서_빠지면_필수_근거가_빠진_것이다() {
+        assertThat(builder(100).build(cores(sized(1, 60), sized(2, 41)), List.of()).essentialDropped()).isTrue();
+        assertThat(builder(100).build(cores(sized(1, 101)), List.of()).essentialDropped()).isTrue();
+    }
+
+    @Test
+    void 빠진_핵심_청크_하나가_관련_청크로_들어가도_다른_핵심이_빠졌으면_true다() {
+        ChunkDocument first = sized(chunk(1, 1).relations(3), 60);
+        ChunkDocument second = sized(2, 41);
+        ChunkDocument third = sized(3, 10);
+
+        ContextBuilder.Result result = builder(100).build(cores(first, second, third), List.of(third));
+
+        assertThat(ids(result.chunks())).containsExactly(1L, 3L);
+        assertThat(result.essentialDropped()).isTrue();
+    }
+
+    @Test
+    void 관계_종류가_예외인_관련_청크가_빠지면_필수_근거가_빠진_것이다() {
+        ChunkDocument core = sized(chunk(1, 1).exceptionRelations(2), 60);
+
+        assertThat(builder(100).build(cores(core), List.of(sized(2, 41))).essentialDropped()).isTrue();
+    }
+
+    @Test
+    void 유형이_예외인_관련_청크가_빠지면_필수_근거가_빠진_것이다() {
+        ChunkDocument child = sized(chunk(1, 1), 60);
+        ChunkDocument linked = sized(chunk(1, 1).relations(3), 60);
+
+        assertThat(builder(100).build(cores(child), List.of(sized(chunk(1, 2).parent(1).type("EXCEPTION"), 41)))
+                .essentialDropped()).isTrue();
+        assertThat(builder(100).build(cores(linked), List.of(sized(chunk(1, 3).type("EXCEPTION"), 41)))
+                .essentialDropped()).isTrue();
+    }
+
+    @Test
+    void 표와_공통과_부모와_참조_청크가_빠진_것은_해당하지_않는다() {
+        ChunkDocument core = sized(chunk(1, 10).parent(1).relations(20), 90);
+        List<ChunkDocument> related = List.of(
+                sized(chunk(1, 20), 20),
+                sized(chunk(1, 11).parent(10).type("TABLE"), 20),
+                sized(chunk(1, 12).parent(10).type("COMMON_RULE"), 20),
+                sized(chunk(1, 13).parent(1).type("COMMON_RULE"), 20),
+                sized(chunk(1, 1).type("GROUP"), 20));
+
+        ContextBuilder.Result result = builder(100).build(cores(core), related);
+
+        assertThat(ids(result.chunks())).containsExactly(10L);
+        assertThat(result.essentialDropped()).isFalse();
+    }
+
+    @Test
+    void 다른_핵심을_통해_이미_들어간_예외_청크는_빠진_것이_아니다() {
+        ChunkDocument first = sized(chunk(1, 1).relations(3), 40);
+        ChunkDocument second = sized(chunk(1, 2).exceptionRelations(3), 40);
+
+        ContextBuilder.Result result = builder(100).build(cores(first, second), List.of(sized(3, 20)));
+
+        assertThat(ids(result.chunks())).containsExactly(1L, 2L, 3L);
+        assertThat(result.essentialDropped()).isFalse();
     }
 
     private static ContextBuilder builder(int tokens) {

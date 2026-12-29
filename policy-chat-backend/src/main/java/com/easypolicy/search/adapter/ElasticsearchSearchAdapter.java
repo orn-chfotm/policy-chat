@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -224,6 +225,11 @@ public class ElasticsearchSearchAdapter implements SearchPort {
             checkShards("관련 청크 조회", response.shards().failed());
             return response.hits().hits().stream().map(Hit::source).toList();
         });
+    }
+
+    @Override
+    public Optional<ChunkDocument> findChunk(SearchScope scope, Long postId, Long chunkId) {
+        return Optional.empty();
     }
 
     @Override

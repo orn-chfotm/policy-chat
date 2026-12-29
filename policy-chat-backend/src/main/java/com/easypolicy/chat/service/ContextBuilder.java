@@ -33,7 +33,7 @@ public class ContextBuilder {
      * <p>빠진 핵심 청크에서만 나온 관련 청크는 넣지 않는다. 빠진 핵심 청크가 남은 핵심 청크의 관련 청크면 다른 관련
      * 청크와 똑같이 다룬다. 중복 제거에서 핵심은 결과에 들어간 핵심만 뜻한다.
      */
-    public List<ContextChunk> build(List<RankedChunk> cores, List<ChunkDocument> related) {
+    public Result build(List<RankedChunk> cores, List<ChunkDocument> related) {
         List<ContextChunk> result = new ArrayList<>();
         Set<String> added = new HashSet<>();
         int remaining = properties.contextTokens();
@@ -61,7 +61,14 @@ public class ContextBuilder {
                 }
             }
         }
-        return result;
+        return new Result(result, false);
+    }
+
+    /**
+     * 근거 목록. {@code essentialDropped}는 예산 때문에 핵심 청크나, 결과에 든 핵심 청크의 예외 청크(관계 종류나 유형이
+     * {@code EXCEPTION})가 {@code chunks}에서 빠졌는지다.
+     */
+    public record Result(List<ContextChunk> chunks, boolean essentialDropped) {
     }
 
     /** {@code core}의 관련 청크가 아니면 null이고, 맞으면 작을수록 앞에 둔다. */

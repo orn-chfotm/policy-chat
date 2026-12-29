@@ -12,7 +12,9 @@ import com.easypolicy.search.service.RankedChunk;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,7 +44,7 @@ public class RetrievalService {
     public RetrievedContext retrieve(String question) {
         List<Long> postIds = boardService.getActivePostIds();
         if (postIds.isEmpty()) {
-            return new RetrievedContext(List.of(), null);
+            return new RetrievedContext(List.of(), null, false, false);
         }
         SearchScope scope = new SearchScope(postIds, LocalDate.now(clock.withZone(ZONE)));
         float[] vector = embeddingPort.embed(List.of(question)).getFirst();
@@ -50,7 +52,35 @@ public class RetrievalService {
         List<RankedChunk> cores = RankFusion.fuse(hits, CORE_LIMIT);
         List<ChunkDocument> related = searchPort.findRelated(scope, cores.stream().map(RankedChunk::chunk).toList());
         Double topVectorScore = hits.dense().isEmpty() ? null : hits.dense().getFirst().score();
-        return new RetrievedContext(contextBuilder.build(cores, related), topVectorScore);
+        return new RetrievedContext(contextBuilder.build(cores, related).chunks(), topVectorScore, false, false);
+    }
+
+    /**
+     * 고른 청크와 그 관련 청크로 근거를 만든다. 임베딩과 하이브리드 검색을 하지 않으며 {@code topVectorScore}는 null,
+     * {@code clauseMatched}는 false다. 글이 활성 글이 아니면 ES를 부르지 않는다. 활성 글이 아니거나 청크가 없거나 시행일
+     * 조건에 맞지 않으면 빈 값이다.
+     *
+     * @throws com.easypolicy.search.port.SearchException 조회에 실패했을 때
+     */
+    public Optional<RetrievedContext> retrieveSelected(Long postId, Long chunkId) {
+        return Optional.empty();
+    }
+
+    /**
+     * {@link #retrieveSelected}가 값을 돌려줄 청크인지 확인한다. 관련 청크는 찾지 않는다.
+     *
+     * @throws com.easypolicy.search.port.SearchException 조회에 실패했을 때
+     */
+    public boolean isSelectable(Long postId, Long chunkId) {
+        return false;
+    }
+
+    /**
+     * 모든 청크가 지금의 활성 글이고 서울 날짜 기준의 시행일 조건(시작일 포함, 종료일 제외, 미지정 허용)을 만족하는지
+     * 확인한다. 검색 인덱스는 부르지 않는다. 빈 목록이면 true다.
+     */
+    public boolean isStillValid(Collection<ChunkDocument> chunks) {
+        return false;
     }
 
     /** 질문에 적힌 조항 번호를 저장 형식({@code 제N조}, {@code 제N조의M})으로 뽑는다. */

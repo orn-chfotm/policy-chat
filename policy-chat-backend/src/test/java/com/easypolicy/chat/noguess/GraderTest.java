@@ -22,7 +22,7 @@ class GraderTest {
     static Question question(Group group, String expectedStatus, List<String> chunks,
             List<List<String>> mustContain, List<String> mustNotContain) {
         return new Question("q", group, "질문", null, null, expectedStatus, chunks, mustContain, mustNotContain,
-                List.of("a", "b"), "b");
+                List.of("a", "b"), "b", null);
     }
 
     static Reply reply(String status, String answer, String... chunks) {

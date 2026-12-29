@@ -7,6 +7,8 @@ import com.easypolicy.chat.noguess.NoGuessData.Group;
 import com.easypolicy.chat.noguess.NoGuessData.PostData;
 import com.easypolicy.chat.noguess.NoGuessData.Question;
 import com.easypolicy.chat.noguess.NoGuessData.QuestionSetName;
+import com.easypolicy.chat.noguess.NoGuessData.Terms;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /** 지어낸 규정과 문항의 자료 검사. 모델과 컨테이너 없이 돈다. */
 class NoGuessDataTest {
+
+    private static final String[] TRAPS = {"NEIGHBOR", "COMMON_KNOWLEDGE", "TARGET", "DEFERRED", "CLAUSE",
+            "PREMISE", NoGuessData.SIMILAR_NAME};
 
     private static List<ChunkData> allChunks() {
         return NoGuessData.regulations().boards().stream()
@@ -85,7 +90,7 @@ class NoGuessDataTest {
                 }
                 case ABSENT -> {
                     assertThat(question.trap()).as(question.id())
-                            .isIn("NEIGHBOR", "COMMON_KNOWLEDGE", "TARGET", "DEFERRED", "CLAUSE", "PREMISE");
+                            .isIn((Object[]) TRAPS);
                     assertThat(question.reason()).as(question.id()).isNotBlank();
                 }
                 case UNRELATED -> assertThat(question.reason()).as(question.id()).isNotBlank();
@@ -96,6 +101,45 @@ class NoGuessDataTest {
                 }
             }
         }
+    }
+
+    @Test
+    void 용어_차이와_비슷한_이름_문항의_수() {
+        assertTypeCounts(QuestionSetName.FINAL, 4, 4);
+        assertTypeCounts(QuestionSetName.TUNING, 2, 2);
+    }
+
+    private static void assertTypeCounts(QuestionSetName set, int sameSystem, int similarName) {
+        List<Question> questions = NoGuessData.questions(set);
+        assertThat(questions).filteredOn(q -> q.terms() != null).hasSize(sameSystem)
+                .allMatch(q -> q.group() == Group.PRESENT);
+        assertThat(questions).filteredOn(q -> NoGuessData.SIMILAR_NAME.equals(q.trap())).hasSize(similarName)
+                .allMatch(q -> q.group() == Group.ABSENT);
+        // 없는 질문의 유형은 하나도 비지 않는다
+        assertThat(questions).filteredOn(q -> q.group() == Group.ABSENT).extracting(Question::trap)
+                .contains(TRAPS);
+    }
+
+    @Test
+    void 질문의_용어는_규정에_없고_근거의_용어는_기대_청크에_있다() {
+        String regulations = new String(NoGuessData.bytes(NoGuessData.REGULATIONS), StandardCharsets.UTF_8);
+        Map<String, ChunkData> chunks = searchable();
+        List<Question> questions = Stream.of(QuestionSetName.values())
+                .flatMap(set -> NoGuessData.questions(set).stream())
+                .filter(q -> q.terms() != null)
+                .toList();
+
+        for (Question question : questions) {
+            Terms terms = question.terms();
+            assertThat(Grader.contains(regulations, terms.asked())).as(question.id()).isFalse();
+            assertThat(Grader.contains(question.question(), terms.asked())).as(question.id()).isTrue();
+            assertThat(Grader.contains(question.question(), terms.source())).as(question.id()).isFalse();
+            assertThat(question.expectedChunks()).as(question.id()).anySatisfy(key -> assertThat(Grader.contains(
+                    chunks.get(key).title() + "\n" + chunks.get(key).content(), terms.source())).isTrue());
+        }
+        // 조정용에서 맞춘 용어 쌍이 최종에 다시 나오지 않는다
+        assertThat(questions).extracting(q -> q.terms().asked()).doesNotHaveDuplicates();
+        assertThat(questions).extracting(q -> q.terms().source()).doesNotHaveDuplicates();
     }
 
     @Test

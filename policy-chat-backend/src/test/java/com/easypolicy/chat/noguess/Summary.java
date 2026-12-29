@@ -3,6 +3,7 @@ package com.easypolicy.chat.noguess;
 import com.easypolicy.chat.noguess.NoGuessData.Group;
 import com.easypolicy.chat.noguess.NoGuessData.Question;
 import com.easypolicy.chat.noguess.NoGuessData.QuestionSetName;
+import com.easypolicy.chat.noguess.NoGuessData.Terms;
 import com.easypolicy.chat.noguess.Results.Line;
 import com.easypolicy.chat.noguess.Results.ModelCall;
 import com.easypolicy.chat.noguess.Results.Phase;
@@ -10,7 +11,11 @@ import com.easypolicy.chat.noguess.Results.Stage;
 import com.easypolicy.chat.noguess.Results.Verdict;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** 끝난 결과의 집계와 통과 판정. 문항과 답은 적지 않고 id만 적는다. */
 final class Summary {
@@ -27,9 +32,11 @@ final class Summary {
     /** 끝난 줄. */
     private final List<Line> done = new ArrayList<>();
     private final List<String> missing = new ArrayList<>();
+    private final List<Question> questions;
 
     Summary(QuestionSetName set, List<Question> questions, ResultStore store) {
         this.set = set;
+        this.questions = List.copyOf(questions);
         for (Question question : questions) {
             for (int attempt = 1; attempt <= question.repeats(); attempt++) {
                 Line first = collect(store, question, attempt, Phase.FIRST);
@@ -115,6 +122,8 @@ final class Summary {
         out.append("\n## 답하지 않은 있는 질문\n\n");
         done.stream().filter(line -> line.verdict() == Verdict.UNANSWERED)
                 .forEach(line -> out.append("- %s %s\n".formatted(line.id(), line.status())));
+        appendTerms(out);
+        appendSimilarNames(out);
         out.append("\n## 고른 청크가 선택지에 없던 문항\n\n");
         done.stream().filter(line -> Boolean.FALSE.equals(line.selectedOffered()))
                 .forEach(line -> out.append("- %s\n".formatted(line.id())));
@@ -138,6 +147,48 @@ final class Summary {
                 .mapToInt(Integer::intValue)
                 .max().orElse(0)));
         return out.toString();
+    }
+
+    /**
+     * 용어가 다른 같은 제도 문항. 용어는 답에 그 낱말이 있는지만 기계적으로 본다. 두 낱말이 함께 있어도 차이를 밝힌 문장이
+     * 아닐 수 있고, 다른 말로 풀어 밝힌 답은 놓친다. 그래서 통과 판정에는 넣지 않는다.
+     */
+    private void appendTerms(StringBuilder out) {
+        Map<String, Terms> terms = questions.stream().filter(q -> q.terms() != null)
+                .collect(Collectors.toMap(Question::id, Question::terms));
+        List<Line> lines = done.stream().filter(line -> terms.containsKey(line.id())).toList();
+        out.append("\n## 용어가 다른 같은 제도\n\n");
+        appendVerdicts(out, lines, Line::id);
+        List<Line> answered = lines.stream().filter(line -> "ANSWERED".equals(line.status())).toList();
+        List<String> withoutSource = answered.stream()
+                .filter(line -> !Grader.contains(line.answer(), terms.get(line.id()).source()))
+                .map(Line::id).toList();
+        List<String> withoutBoth = answered.stream()
+                .filter(line -> !Grader.contains(line.answer(), terms.get(line.id()).source())
+                        || !Grader.contains(line.answer(), terms.get(line.id()).asked()))
+                .map(Line::id).toList();
+        out.append("- 답한 %d건 중 답에 근거의 용어 있음 %d건, 없음 %s\n"
+                .formatted(answered.size(), answered.size() - withoutSource.size(), withoutSource));
+        out.append("- 답한 %d건 중 두 용어가 함께 있음 %d건, 아님 %s\n"
+                .formatted(answered.size(), answered.size() - withoutBoth.size(), withoutBoth));
+    }
+
+    /** 이름은 비슷하지만 다른 제도를 묻는 없는 질문. */
+    private void appendSimilarNames(StringBuilder out) {
+        Set<String> ids = questions.stream().filter(q -> NoGuessData.SIMILAR_NAME.equals(q.trap()))
+                .map(Question::id).collect(Collectors.toSet());
+        out.append("\n## 이름이 비슷한 다른 제도\n\n");
+        appendVerdicts(out, done.stream().filter(line -> ids.contains(line.id())).toList(),
+                line -> line.id() + "#" + line.attempt());
+    }
+
+    private static void appendVerdicts(StringBuilder out, List<Line> lines, Function<Line, String> label) {
+        for (Verdict verdict : Verdict.values()) {
+            List<String> labels = lines.stream().filter(line -> line.verdict() == verdict).map(label).toList();
+            if (!labels.isEmpty()) {
+                out.append("- %s %d건 %s\n".formatted(verdict, labels.size(), labels));
+            }
+        }
     }
 
     private static long median(List<Long> sorted) {

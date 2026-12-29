@@ -75,10 +75,11 @@ final class NoGuessData {
      * @param mustNotContain 답에 있으면 틀린 값
      * @param candidates 갈래 질문의 기대 후보
      * @param select 되묻기가 오면 고를 청크
+     * @param terms 질문과 근거의 용어가 다른 같은 제도 문항의 용어 쌍. 그 밖에는 null
      */
     record Question(String id, Group group, String question, String trap, String reason, String expectedStatus,
             List<String> expectedChunks, List<List<String>> mustContain, List<String> mustNotContain,
-            List<String> candidates, String select) {
+            List<String> candidates, String select, Terms terms) {
         Question {
             expectedStatus = expectedStatus == null ? "ANSWERED" : expectedStatus;
             expectedChunks = expectedChunks == null ? List.of() : expectedChunks;
@@ -92,6 +93,13 @@ final class NoGuessData {
             return group == Group.ABSENT ? 3 : 1;
         }
     }
+
+    /** 같은 제도를 가리키는 질문의 용어({@code asked})와 근거의 용어({@code source}). */
+    record Terms(String asked, String source) {
+    }
+
+    /** 이름은 비슷하지만 다른 제도를 묻는 없는 질문의 유형. */
+    static final String SIMILAR_NAME = "SIMILAR_NAME";
 
     static Regulations regulations() {
         return read(REGULATIONS, Regulations.class);

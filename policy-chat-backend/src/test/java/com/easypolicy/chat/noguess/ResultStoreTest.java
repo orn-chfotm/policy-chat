@@ -78,6 +78,26 @@ class ResultStoreTest {
     }
 
     @Test
+    void 답변_지침이_생기거나_바뀌면_이어가지_않는다() throws IOException {
+        Path source = directory.resolve("main");
+        Path prompts = Files.createDirectories(source.resolve("resources/prompts"));
+        Path run = directory.resolve("run");
+        ResultStore.open(run, Map.of("source", ResultStore.treeHash(source)));
+
+        Files.writeString(prompts.resolve("chat-system.md"), "지침");
+        String added = ResultStore.treeHash(source);
+        assertThatIllegalStateException().isThrownBy(() -> ResultStore.open(run, Map.of("source", added)))
+                .withMessageContaining("source");
+
+        Path changed = directory.resolve("run2");
+        ResultStore.open(changed, Map.of("source", added));
+        Files.writeString(prompts.resolve("chat-system.md"), "바뀐 지침");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ResultStore.open(changed, Map.of("source", ResultStore.treeHash(source))))
+                .withMessageContaining("source");
+    }
+
+    @Test
     void 폴더_해시는_내용이_바뀌면_달라진다() throws IOException {
         Path source = Files.createDirectories(directory.resolve("src"));
         Files.writeString(source.resolve("Prompt.java"), "a");

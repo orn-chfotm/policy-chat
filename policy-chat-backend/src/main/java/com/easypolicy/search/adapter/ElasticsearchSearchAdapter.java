@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -223,6 +224,26 @@ public class ElasticsearchSearchAdapter implements SearchPort {
                     .allowPartialSearchResults(false), ChunkDocument.class);
             checkShards("관련 청크 조회", response.shards().failed());
             return response.hits().hits().stream().map(Hit::source).toList();
+        });
+    }
+
+    @Override
+    public Optional<ChunkDocument> findChunk(SearchScope scope, Long postId, Long chunkId) {
+        if (scope.postIds().isEmpty()) {
+            return Optional.empty();
+        }
+        Query query = Query.of(q -> q.bool(b -> b
+                .filter(scopeFilters(scope))
+                .filter(postQuery(postId))
+                .filter(termQuery("chunkId", chunkId))));
+        return call("청크 조회", () -> {
+            var response = client.search(s -> s.index(INDEX)
+                    .query(query)
+                    .size(1)
+                    .source(c -> c.filter(f -> f.excludes("embedding")))
+                    .allowPartialSearchResults(false), ChunkDocument.class);
+            checkShards("청크 조회", response.shards().failed());
+            return response.hits().hits().stream().map(Hit::source).findFirst();
         });
     }
 

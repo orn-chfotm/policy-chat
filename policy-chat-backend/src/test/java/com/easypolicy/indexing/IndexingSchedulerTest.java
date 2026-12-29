@@ -94,7 +94,11 @@ class IndexingSchedulerTest {
     @Test
     void runsByDefaultWhenEnabledIsMissing() {
         bare.withUserConfiguration(Settings.class)
-                .withPropertyValues("easy-policy.indexing.poll-delay=1s", "easy-policy.indexing.heartbeat=30s")
+                .withPropertyValues("easy-policy.indexing.poll-delay=1s", "easy-policy.indexing.heartbeat=30s",
+                        "easy-policy.indexing.lease=2m", "easy-policy.indexing.external-retries=3",
+                        "easy-policy.indexing.retry-delay=1s", "easy-policy.indexing.max-attempts=4",
+                        "easy-policy.indexing.embedding-batch-size=4", "easy-policy.indexing.cleanup-delay=5m",
+                        "easy-policy.indexing.cleanup-retry-delay=5m")
                 .run(context -> {
                     assertThat(context.getEnvironment().containsProperty("easy-policy.indexing.enabled")).isFalse();
                     assertThat(tasks(context)).extracting(FixedDelayTask::getIntervalDuration)

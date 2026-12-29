@@ -229,7 +229,22 @@ public class ElasticsearchSearchAdapter implements SearchPort {
 
     @Override
     public Optional<ChunkDocument> findChunk(SearchScope scope, Long postId, Long chunkId) {
-        return Optional.empty();
+        if (scope.postIds().isEmpty()) {
+            return Optional.empty();
+        }
+        Query query = Query.of(q -> q.bool(b -> b
+                .filter(scopeFilters(scope))
+                .filter(postQuery(postId))
+                .filter(termQuery("chunkId", chunkId))));
+        return call("청크 조회", () -> {
+            var response = client.search(s -> s.index(INDEX)
+                    .query(query)
+                    .size(1)
+                    .source(c -> c.filter(f -> f.excludes("embedding")))
+                    .allowPartialSearchResults(false), ChunkDocument.class);
+            checkShards("청크 조회", response.shards().failed());
+            return response.hits().hits().stream().map(Hit::source).findFirst();
+        });
     }
 
     @Override

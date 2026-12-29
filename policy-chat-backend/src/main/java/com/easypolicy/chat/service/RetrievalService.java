@@ -28,6 +28,13 @@ public class RetrievalService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
     // "의" 뒤에 바로 숫자가 오는 것만 가지 조항이다. "제12조의 2항"은 제12조다
     private static final Pattern CLAUSE_NO = Pattern.compile("(\\d+)\\s*조(의\\d+)?");
+    // "제"가 붙으면 항상 조항이다. "과제 4조"처럼 앞에 한글이 붙은 "제"는 낱말의 끝 글자라 제외한다
+    private static final Pattern EXPLICIT_PREFIX = Pattern.compile("(?<![가-힣])제\\s*$");
+    // "1.5조"는 금액이고, "2인 1조"와 "3교대 4조"는 근무 편성이다
+    private static final Pattern NOT_CLAUSE_PREFIX = Pattern.compile("([\\d.,]|\\d\\s*인\\s*|교대\\s*)$");
+    // "4조 3교대", "3조 원", "3조로", "4조를 편성"은 근무조나 금액을 말한다
+    private static final Pattern NOT_CLAUSE_SUFFIX =
+            Pattern.compile("\\s*(\\d*\\s*교대|원|로|씩|별|[를을]\\s*(편성|이루|이뤄))");
 
     private final BoardService boardService;
     private final EmbeddingPort embeddingPort;
@@ -46,13 +53,17 @@ public class RetrievalService {
         if (postIds.isEmpty()) {
             return new RetrievedContext(List.of(), null, false, false);
         }
-        SearchScope scope = new SearchScope(postIds, LocalDate.now(clock.withZone(ZONE)));
+        SearchScope scope = new SearchScope(postIds, today());
         float[] vector = embeddingPort.embed(List.of(question)).getFirst();
-        HybridHits hits = searchPort.searchHybrid(scope, question, clauseNos(question), vector);
+        List<String> clauseNos = clauseNos(question);
+        HybridHits hits = searchPort.searchHybrid(scope, question, clauseNos, vector);
         List<RankedChunk> cores = RankFusion.fuse(hits, CORE_LIMIT);
         List<ChunkDocument> related = searchPort.findRelated(scope, cores.stream().map(RankedChunk::chunk).toList());
         Double topVectorScore = hits.dense().isEmpty() ? null : hits.dense().getFirst().score();
-        return new RetrievedContext(contextBuilder.build(cores, related).chunks(), topVectorScore, false, false);
+        ContextBuilder.Result context = contextBuilder.build(cores, related);
+        boolean clauseMatched = context.chunks().stream()
+                .anyMatch(chunk -> chunk.core() && clauseNos.contains(chunk.chunk().clauseNo()));
+        return new RetrievedContext(context.chunks(), topVectorScore, clauseMatched, context.essentialDropped());
     }
 
     /**
@@ -63,7 +74,12 @@ public class RetrievalService {
      * @throws com.easypolicy.search.port.SearchException 조회에 실패했을 때
      */
     public Optional<RetrievedContext> retrieveSelected(Long postId, Long chunkId) {
-        return Optional.empty();
+        SearchScope scope = new SearchScope(List.of(postId), today());
+        return findSelected(scope, postId, chunkId).map(selected -> {
+            ContextBuilder.Result context = contextBuilder.build(List.of(new RankedChunk(selected, null)),
+                    searchPort.findRelated(scope, List.of(selected)));
+            return new RetrievedContext(context.chunks(), null, false, context.essentialDropped());
+        });
     }
 
     /**
@@ -72,7 +88,7 @@ public class RetrievalService {
      * @throws com.easypolicy.search.port.SearchException 조회에 실패했을 때
      */
     public boolean isSelectable(Long postId, Long chunkId) {
-        return false;
+        return findSelected(new SearchScope(List.of(postId), today()), postId, chunkId).isPresent();
     }
 
     /**
@@ -80,14 +96,35 @@ public class RetrievalService {
      * 확인한다. 검색 인덱스는 부르지 않는다. 빈 목록이면 true다.
      */
     public boolean isStillValid(Collection<ChunkDocument> chunks) {
-        return false;
+        LocalDate today = today();
+        List<Long> activePostIds = boardService.getActivePostIds();
+        return chunks.stream().allMatch(chunk -> activePostIds.contains(chunk.postId())
+                && (chunk.effectiveFrom() == null || !chunk.effectiveFrom().isAfter(today))
+                && (chunk.effectiveTo() == null || chunk.effectiveTo().isAfter(today)));
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(ZONE));
+    }
+
+    private Optional<ChunkDocument> findSelected(SearchScope scope, Long postId, Long chunkId) {
+        if (!boardService.getActivePostIds().contains(postId)) {
+            return Optional.empty();
+        }
+        return searchPort.findChunk(scope, postId, chunkId);
     }
 
     /** 질문에 적힌 조항 번호를 저장 형식({@code 제N조}, {@code 제N조의M})으로 뽑는다. */
     private static List<String> clauseNos(String question) {
         return CLAUSE_NO.matcher(question).results()
+                .filter(match -> isClause(question.substring(0, match.start()), question.substring(match.end())))
                 .map(match -> "제" + match.group(1) + "조" + (match.group(2) == null ? "" : match.group(2)))
                 .distinct()
                 .toList();
+    }
+
+    private static boolean isClause(String before, String after) {
+        return EXPLICIT_PREFIX.matcher(before).find()
+                || !NOT_CLAUSE_PREFIX.matcher(before).find() && !NOT_CLAUSE_SUFFIX.matcher(after).lookingAt();
     }
 }

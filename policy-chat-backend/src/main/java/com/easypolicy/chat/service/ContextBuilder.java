@@ -23,6 +23,8 @@ public class ContextBuilder {
     // 1.5자를 정수 계산으로 나타낸 비율(3자 = 2토큰)
     private static final int CHARS_PER_UNIT = 3;
     private static final int TOKENS_PER_UNIT = 2;
+    // 관계 종류와 청크 유형에 함께 쓰는 이름
+    private static final String EXCEPTION = "EXCEPTION";
 
     private final ChatProperties properties;
 
@@ -61,7 +63,10 @@ public class ContextBuilder {
                 }
             }
         }
-        return new Result(result, false);
+        boolean coreDropped = cores.stream().anyMatch(core -> !added.contains(core.chunk().documentId()));
+        boolean exceptionDropped = included.stream().anyMatch(core -> related.stream()
+                .anyMatch(chunk -> isException(core, chunk) && !added.contains(chunk.documentId())));
+        return new Result(result, coreDropped || exceptionDropped);
     }
 
     /**
@@ -87,6 +92,14 @@ public class ContextBuilder {
             return 2;
         }
         return chunk.chunkId().equals(core.parentId()) ? 3 : null;
+    }
+
+    /** {@code chunk}가 {@code core}의 관련 청크이면서 예외인지. */
+    private static boolean isException(ChunkDocument core, ChunkDocument chunk) {
+        return relationOrder(core, chunk) != null
+                && (EXCEPTION.equals(chunk.type()) || core.relations().stream().anyMatch(
+                        r -> r.targetChunkId().equals(chunk.chunkId())
+                                && EXCEPTION.equals(r.relationType())));
     }
 
     // 어림값이라 숫자가 많은 표는 실제 토큰이 더 많을 수 있다(측정 예: 166자 표가 132토큰)

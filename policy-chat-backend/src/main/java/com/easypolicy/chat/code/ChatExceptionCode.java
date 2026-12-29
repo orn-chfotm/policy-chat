@@ -32,4 +32,9 @@ public enum ChatExceptionCode implements ExceptionCode {
     public String getMessage() {
         return message;
     }
+
+    @Override
+    public boolean isRoutineRejection() {
+        return this == CHAT_BUSY;
+    }
 }

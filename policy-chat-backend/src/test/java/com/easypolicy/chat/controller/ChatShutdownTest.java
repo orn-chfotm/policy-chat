@@ -19,7 +19,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestExecutionListeners;
+import org.springframework.test.context.bean.override.BeanOverrideTestExecutionListener;
 import org.springframework.test.context.bean.override.convention.TestBean;
+import org.springframework.test.context.support.DependencyInjectionTestExecutionListener;
+import org.springframework.test.context.support.DirtiesContextTestExecutionListener;
 
 /** 애플리케이션을 끝내는 동안의 처리 중인 질문. 컨텍스트를 닫으므로 다른 테스트와 함께 쓰지 않는다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -27,6 +31,11 @@ import org.springframework.test.context.bean.override.convention.TestBean;
         "easy-policy.chat.queue.capacity=2"
 })
 @DirtiesContext
+// 본문이 닫은 컨텍스트를 테스트 리스너가 다시 시작하지 않게 필요한 리스너만 둔다
+@TestExecutionListeners(mergeMode = TestExecutionListeners.MergeMode.REPLACE_DEFAULTS, listeners = {
+        BeanOverrideTestExecutionListener.class,
+        DependencyInjectionTestExecutionListener.class,
+        DirtiesContextTestExecutionListener.class})
 class ChatShutdownTest extends ApiTest {
 
     private static final CountDownLatch STARTED = new CountDownLatch(1);

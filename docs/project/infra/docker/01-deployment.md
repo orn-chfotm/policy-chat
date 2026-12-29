@@ -54,7 +54,7 @@ services:
 | Elasticsearch | 컨테이너, Nori 플러그인 설치, 데이터 볼륨 분리 |
 | Ollama | 개발 PC. `qwen3.5:4b`(답변), `bge-m3`(임베딩) |
 
-- 임베딩용 Ollama 주소는 환경 변수 `OLLAMA_EMBEDDING_URL`로 넣는다. 답변 생성 주소는 질문 응답을 만들 때 추가한다.
+- 임베딩용 Ollama 주소는 환경 변수 `OLLAMA_EMBEDDING_URL`로 넣는다. 답변 생성용 주소는 `OLLAMA_LLM_URL`로 넣는다. 로컬은 두 값이 같고, 운영은 `http://ollama-llm:11434`다.
 
   | 실행 방식 | 값 |
   |---|---|
@@ -62,6 +62,7 @@ services:
   | 로컬 Compose | `docker-compose.yml`이 `http://host.docker.internal:11434`를 넣는다. 컨테이너 안의 `localhost`는 개발 PC가 아니다 |
   | 운영 | 기본값 없음. `http://ollama-embedding:11434`를 넣는다 |
 
+- 채팅 사이트의 주소는 환경 변수 `CHAT_ALLOWED_ORIGINS`(쉼표로 구분)로 넣는다. 로컬 프로파일의 기본값은 `http://localhost:5173`(Vite), 운영은 기본값이 없다. 비어 있으면 모두 거절한다.
 - 포트는 `127.0.0.1`에만 연다. ES도 Basic 라이선스로 실행한다.
 - 루트의 `docker-compose.yml`에 backend, 관리자 화면, PostgreSQL, Elasticsearch가 있다. 채팅 화면은 프로젝트를 만들 때 추가한다.
 - 관리자 화면이 `/api`를 넘길 backend 주소(`BE_INTERNAL_URL`)는 이미지를 빌드할 때 정해진다. 바꾸면 다시 빌드한다.

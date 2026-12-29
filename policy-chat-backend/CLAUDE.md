@@ -17,5 +17,6 @@ Java 21, Spring Boot, JPA, PostgreSQL, Elasticsearch, Spring AI(Ollama). 프로�
 - [api/02-swagger.md](.claude/rules/api/02-swagger.md) — Swagger 문서화
 - [comment/01-javadoc.md](.claude/rules/comment/01-javadoc.md) — Javadoc 대상과 내용
 - [injection/01-constructor.md](.claude/rules/injection/01-constructor.md) — 생성자 주입, Lombok 범위
+- [config/01-properties.md](.claude/rules/config/01-properties.md) — 설정값 위치(공통·local·prod·환경 변수), Properties record와 중첩 객체, 값 검사, 테스트
 - [integration/01-external-port.md](.claude/rules/integration/01-external-port.md) — Ollama·Elasticsearch 연동, Worker 트랜잭션
 - [test/01-test.md](.claude/rules/test/01-test.md) — 테스트 실행과 필수 대상

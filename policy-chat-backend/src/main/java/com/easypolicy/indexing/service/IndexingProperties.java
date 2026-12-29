@@ -2,6 +2,7 @@ package com.easypolicy.indexing.service;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * 색인 Worker 설정.
@@ -18,7 +19,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param cleanupRetryDelay 정리에 실패했을 때 다시 시도하기까지의 시간
  */
 @ConfigurationProperties("easy-policy.indexing")
-public record IndexingProperties(boolean enabled, Duration pollDelay, Duration lease, Duration heartbeat,
-        int externalRetries, Duration retryDelay, int maxAttempts, int embeddingBatchSize, Duration cleanupDelay,
-        Duration cleanupRetryDelay) {
+public record IndexingProperties(@DefaultValue("true") boolean enabled, Duration pollDelay, Duration lease,
+        Duration heartbeat, int externalRetries, Duration retryDelay, int maxAttempts, int embeddingBatchSize,
+        Duration cleanupDelay, Duration cleanupRetryDelay) {
 }

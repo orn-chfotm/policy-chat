@@ -13,6 +13,8 @@ easy-policy:
   ai:
     embedding:
       base-url: ${OLLAMA_EMBEDDING_URL}
+  chat:
+    context-tokens: 4000 # 검색 원문의 토큰 예산. 운영 초기값 2K~4K의 상한
 
 springdoc:
   api-docs:

@@ -12,7 +12,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,11 +27,11 @@ public class PostFileService {
 
     public PostFileService(PostRepository postRepository, PostFileRepository postFileRepository,
             PostChunkSourceRepository postChunkSourceRepository,
-            @Value("${easy-policy.storage.max-files-per-post}") int maxFilesPerPost) {
+            StorageProperties storageProperties) {
         this.postRepository = postRepository;
         this.postFileRepository = postFileRepository;
         this.postChunkSourceRepository = postChunkSourceRepository;
-        this.maxFilesPerPost = maxFilesPerPost;
+        this.maxFilesPerPost = storageProperties.maxFilesPerPost();
     }
 
     /** 게시글의 파일을 올린 순서로 조회한다. 게시글이 없으면 빈 목록이다. */

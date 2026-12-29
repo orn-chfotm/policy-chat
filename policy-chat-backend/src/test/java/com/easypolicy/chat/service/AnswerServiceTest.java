@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.easypolicy.ai.port.ChatCompletion;
 import com.easypolicy.ai.port.ChatModelException;
+import com.easypolicy.ai.port.ChatPrompt;
 import com.easypolicy.ai.port.EmbeddingException;
 import com.easypolicy.chat.code.ChatExceptionCode;
 import com.easypolicy.chat.dto.AnswerStatus;
@@ -127,6 +128,18 @@ class AnswerServiceTest extends AnswerTestSupport {
         assertNoEvidence(ask());
 
         verifyModelCalledOnce();
+    }
+
+    @Test
+    void 모델_입력에는_이번_질문과_검색한_근거를_담는다() {
+        retrieved(doc(1), doc(2, "화분은 창가에 둔다."));
+        modelReturns(output("NO_EVIDENCE", List.of(), List.of(), ""));
+
+        ask();
+
+        ArgumentCaptor<ChatPrompt> prompt = ArgumentCaptor.forClass(ChatPrompt.class);
+        verify(chatPort).generate(prompt.capture());
+        assertThat(prompt.getValue().user()).contains(QUESTION, CONTENT, "화분은 창가에 둔다.", "id=\"S1\"", "id=\"S2\"");
     }
 
     // ---- 고른 청크 ----

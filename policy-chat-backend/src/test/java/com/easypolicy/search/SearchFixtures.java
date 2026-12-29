@@ -91,6 +91,13 @@ public final class SearchFixtures {
             return this;
         }
 
+        public Builder exceptionRelations(long... targets) {
+            relations = java.util.Arrays.stream(targets)
+                    .mapToObj(target -> new ChunkDocument.Relation(target, "EXCEPTION"))
+                    .toList();
+            return this;
+        }
+
         public Builder effective(LocalDate from, LocalDate to) {
             effectiveFrom = from;
             effectiveTo = to;

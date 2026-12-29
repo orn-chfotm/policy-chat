@@ -142,7 +142,8 @@ class ContextBuilderTest {
     }
 
     private static ContextBuilder builder(int tokens) {
-        return new ContextBuilder(new ChatProperties(tokens));
+        return new ContextBuilder(new ChatProperties(tokens, 0.67, 1,
+                new ChatProperties.Queue(5, java.time.Duration.ofMinutes(5)), java.util.List.of()));
     }
 
     private static ChunkDocument sized(long chunkId, int tokens) {

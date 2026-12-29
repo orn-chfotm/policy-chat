@@ -1,6 +1,8 @@
 package com.easypolicy.chat.service;
 
 import jakarta.validation.constraints.Positive;
+import java.time.Duration;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -11,5 +13,13 @@ import org.springframework.validation.annotation.Validated;
  */
 @Validated
 @ConfigurationProperties("easy-policy.chat")
-public record ChatProperties(@Positive int contextTokens) {
+public record ChatProperties(
+        @Positive int contextTokens,
+        Double minVectorScore,
+        int concurrency,
+        Queue queue,
+        List<String> allowedOrigins) {
+
+    public record Queue(int capacity, Duration waitTimeout) {
+    }
 }

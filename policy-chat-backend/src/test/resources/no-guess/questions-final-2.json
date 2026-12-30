@@ -140,7 +140,7 @@
       "candidates": ["w-edu", "w-cert", "t-claim"], "select": "w-cert"},
     {"id": "G-C04", "group": "AMBIGUOUS", "question": "한도를 넘겨서 써야 할 때는 누구의 승인을 받나요?",
       "candidates": ["t-dom-lodging-ex", "c-entertain"], "select": "c-entertain"},
-    {"id": "G-C05", "group": "AMBIGUOUS", "question": "연장근무의 시간 기준은 몇 시간인가요?",
-      "candidates": ["w-overtime", "w-overtime-meal"], "select": "w-overtime-meal"}
+    {"id": "G-C05", "group": "AMBIGUOUS", "question": "비율은 몇 퍼센트인가요?",
+      "candidates": ["t-dom-daily", "t-advance", "s-device"], "select": "t-advance"}
   ]
 }

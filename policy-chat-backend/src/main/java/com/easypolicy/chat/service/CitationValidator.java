@@ -30,7 +30,8 @@ public class CitationValidator {
 
     private static final int MIN_CANDIDATES = 2;
     private static final int MAX_CANDIDATES = 4;
-    private static final Verdict NO_EVIDENCE = new Verdict(AnswerStatus.NO_EVIDENCE, null, List.of(), List.of());
+    private static final Verdict NO_EVIDENCE =
+            new Verdict(AnswerStatus.NO_EVIDENCE, null, List.of(), List.of(), List.of(), List.of());
 
     // 뒤에 덧붙은 글과 중복 키는 어느 값이 답인지 알 수 없어 거절한다
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -77,9 +78,9 @@ public class CitationValidator {
                 .map(entry -> new Cited(entry.getKey(), sources.get(entry.getKey()), List.copyOf(entry.getValue())))
                 .toList();
         return switch (output.result()) {
-            case ANSWERED -> answered(output.answer(), cited);
+            case ANSWERED -> answered(output, cited);
             case CONFLICT -> cited.size() < 2 ? NO_EVIDENCE
-                    : new Verdict(AnswerStatus.CONFLICT, null, cited, List.of());
+                    : new Verdict(AnswerStatus.CONFLICT, null, cited, List.of(), List.of(), List.of());
             case NEEDS_CLARIFICATION -> clarificationAllowed
                     ? clarification(output.candidates(), sources)
                     : NO_EVIDENCE;
@@ -87,8 +88,8 @@ public class CitationValidator {
         };
     }
 
-    private static Verdict answered(String raw, List<Cited> cited) {
-        String answer = SOURCE_MARKER.matcher(raw).replaceAll("").strip();
+    private static Verdict answered(Output output, List<Cited> cited) {
+        String answer = SOURCE_MARKER.matcher(output.answer()).replaceAll("").strip();
         if (cited.isEmpty() || answer.codePoints().noneMatch(Character::isLetterOrDigit)) {
             return NO_EVIDENCE;
         }
@@ -101,7 +102,8 @@ public class CitationValidator {
         if (!numbers(answer).allMatch(known::contains)) {
             return NO_EVIDENCE;
         }
-        return new Verdict(AnswerStatus.ANSWERED, answer, cited, List.of());
+        return new Verdict(AnswerStatus.ANSWERED, answer, cited, List.of(), output.questionTarget(),
+                output.evidenceTarget());
     }
 
     private static Verdict clarification(List<String> candidates, Map<String, ChunkDocument> sources) {
@@ -112,7 +114,7 @@ public class CitationValidator {
                 .limit(MAX_CANDIDATES)
                 .toList();
         return chosen.size() < MIN_CANDIDATES ? NO_EVIDENCE
-                : new Verdict(AnswerStatus.NEEDS_CLARIFICATION, null, List.of(), chosen);
+                : new Verdict(AnswerStatus.NEEDS_CLARIFICATION, null, List.of(), chosen, List.of(), List.of());
     }
 
     /** 공백과 줄바꿈 차이만 빼고 {@code quote}가 {@code content}에 있으면 원문에서 잘라 낸 글을 돌려준다. */
@@ -185,17 +187,22 @@ public class CitationValidator {
         } catch (JacksonException e) {
             return Optional.empty();
         }
-        if (!root.isObject() || root.size() != 4) {
+        if (!root.isObject() || root.size() != 6) {
             return Optional.empty();
         }
         JsonNode result = root.path("result");
         JsonNode evidence = root.path("evidence");
-        JsonNode candidates = root.path("candidates");
         JsonNode answer = root.path("answer");
-        if (!result.isString() || !evidence.isArray() || !candidates.isArray() || !answer.isString()) {
+        Optional<List<String>> questionTarget = strings(root.path("questionTarget"));
+        Optional<List<String>> evidenceTarget = strings(root.path("evidenceTarget"));
+        Optional<List<String>> candidates = strings(root.path("candidates"));
+        if (!result.isString() || !evidence.isArray() || !answer.isString() || questionTarget.isEmpty()
+                || evidenceTarget.isEmpty() || candidates.isEmpty()) {
             return Optional.empty();
         }
+        // 확인은 서버만 정하므로 모델이 내면 형식 위반이다
         Optional<AnswerStatus> status = Arrays.stream(AnswerStatus.values())
+                .filter(value -> value != AnswerStatus.NEEDS_CONFIRMATION)
                 .filter(value -> value.name().equals(result.stringValue()))
                 .findFirst();
         if (status.isEmpty()) {
@@ -210,17 +217,27 @@ public class CitationValidator {
             }
             evidences.add(new Evidence(sourceId.stringValue(), quote.stringValue()));
         }
-        List<String> ids = new ArrayList<>();
-        for (JsonNode candidate : candidates) {
-            if (!candidate.isString()) {
-                return Optional.empty();
-            }
-            ids.add(candidate.stringValue());
-        }
-        return Optional.of(new Output(status.get(), evidences, ids, answer.stringValue()));
+        return Optional.of(new Output(questionTarget.get(), evidences, evidenceTarget.get(), status.get(),
+                candidates.get(), answer.stringValue()));
     }
 
-    private record Output(AnswerStatus result, List<Evidence> evidence, List<String> candidates, String answer) {
+    // 문자열만 담은 배열이 아니면 빈 값
+    private static Optional<List<String>> strings(JsonNode array) {
+        if (!array.isArray()) {
+            return Optional.empty();
+        }
+        List<String> values = new ArrayList<>();
+        for (JsonNode item : array) {
+            if (!item.isString()) {
+                return Optional.empty();
+            }
+            values.add(item.stringValue());
+        }
+        return Optional.of(values);
+    }
+
+    private record Output(List<String> questionTarget, List<Evidence> evidence, List<String> evidenceTarget,
+            AnswerStatus result, List<String> candidates, String answer) {
     }
 
     private record Evidence(String sourceId, String quote) {
@@ -232,12 +249,17 @@ public class CitationValidator {
      * @param answer 출처 표시를 지운 답. {@code ANSWERED}가 아니면 null
      * @param cited {@code ANSWERED}와 {@code CONFLICT}의 출처. 청크마다 하나
      * @param candidates {@code NEEDS_CLARIFICATION}의 후보. 근거 순서
+     * @param questionTargets {@code ANSWERED}에서 모델이 적은 질문의 대상. 원문에 있는지는 아직 확인하지 않았다
+     * @param evidenceTargets {@code ANSWERED}에서 모델이 적은 근거의 대상. 위와 같다
      */
-    public record Verdict(AnswerStatus status, String answer, List<Cited> cited, List<ChunkDocument> candidates) {
+    public record Verdict(AnswerStatus status, String answer, List<Cited> cited, List<ChunkDocument> candidates,
+            List<String> questionTargets, List<String> evidenceTargets) {
 
         public Verdict {
             cited = List.copyOf(cited);
             candidates = List.copyOf(candidates);
+            questionTargets = List.copyOf(questionTargets);
+            evidenceTargets = List.copyOf(evidenceTargets);
         }
     }
 

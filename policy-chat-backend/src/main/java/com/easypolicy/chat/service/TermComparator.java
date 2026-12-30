@@ -1,7 +1,15 @@
 package com.easypolicy.chat.service;
 
 import com.easypolicy.search.port.ChunkDocument;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * 질문의 용어와 근거의 용어를 문자열로만 비교한다(D-38). 상태가 없다.
@@ -15,6 +23,32 @@ import java.util.List;
  */
 final class TermComparator {
 
+    // 낱말 끝에서 한 번만 뗀다. 겹조사는 따로 적는다
+    private static final List<String> PARTICLES = List.of(
+            "은", "는", "이", "가", "을", "를", "의", "에", "에서", "에게", "한테", "께", "으로", "로", "와", "과", "랑",
+            "이랑", "도", "만", "부터", "까지", "보다", "마다", "처럼", "만큼", "조차", "이나", "나",
+            "에는", "에도", "에서는", "에서도", "에게는", "에게도", "으로는", "로는", "까지는", "까지도", "부터는", "와는",
+            "과는", "보다는", "이란", "란");
+
+    // 아래 목록은 이름 낱말에서 빼는 것이다. 묻는 말, 단위, 일반 낱말은 조사를 뗀 형태도 뺀다
+    private static final Set<String> QUESTION_WORDS = Set.of(
+            "얼마", "얼마나", "몇", "며칠", "언제", "어디", "어떻게", "어떤", "어느", "무엇", "무슨", "뭐", "누가", "누구", "왜");
+    private static final Set<String> UNIT_WORDS = Set.of("달", "시", "번", "퍼센트", "사람당");
+    private static final Set<String> GENERAL_WORDS = Set.of(
+            "것", "때", "수", "뒤", "후", "전", "안", "동안", "경우", "하루", "그", "내", "지금", "바로", "반드시", "다음",
+            "이번", "모두");
+    // 낱말 전체가 같을 때만 뺀다. 조사를 떼고 보면 "한도"의 "한"처럼 이름 낱말까지 빠진다
+    private static final Set<String> NUMBER_WORDS = Set.of("한", "두", "세", "네");
+    private static final Set<String> VERB_WORDS = Set.of(
+            "있는", "없는", "하는", "되는", "받는", "받은", "받을", "준", "해도");
+    private static final List<String> VERB_ENDINGS = List.of(
+            "하면", "되면", "려면", "으면", "해야", "해서", "하여", "나요", "가요", "까요", "했을", "었을", "았을", "렀을");
+    // 숫자와 단위로만 된 낱말. "35톤"처럼 목록에 없는 단위는 이름 낱말로 남는다
+    private static final Pattern NUMBER_WITH_UNIT = Pattern.compile(
+            "\\p{Nd}[\\p{Nd}.,]*(?:(?:만|천|억)?원|년|개월|월|주|일|시간|시|분|번|회|명|인|개|건|km|m|퍼센트|인당|명당|사람당)");
+
+    private static final String BOUNDARIES = ".?!,|\n\r．？！，。、";
+
     private TermComparator() {
     }
 
@@ -27,7 +61,186 @@ final class TermComparator {
      */
     static Comparison compare(String question, List<String> questionTargets, List<String> evidenceTargets,
             List<ChunkDocument> cited, ChunkDocument selected) {
-        throw new UnsupportedOperationException("구현 전");
+        List<Segment> asked = segments(question);
+        List<Segment> known = selected == null ? asked
+                : Stream.concat(asked.stream(), header(selected).flatMap(text -> segments(text).stream())).toList();
+        List<List<Segment>> chunks = cited.stream().map(TermComparator::chunkSegments).toList();
+        List<String> questionTerms = questionTargets.stream().map(TermComparator::joined).toList();
+        List<String> evidenceTerms = evidenceTargets.stream().map(TermComparator::joined).toList();
+
+        // 1단계: 모델이 적은 대상이 원문에 있는지
+        if (questionTerms.isEmpty() || evidenceTerms.isEmpty()
+                || !questionTerms.stream().allMatch(term -> contains(known, term))
+                || !evidenceTerms.stream().allMatch(term -> chunks.stream().anyMatch(chunk -> contains(chunk, term)))) {
+            return new Comparison(Outcome.INVALID, List.of());
+        }
+        // 2단계: 질문의 대상과 이름 낱말이 청크 하나에 모두 있는지. 3단계: 근거의 대상이 질문에 있는지
+        List<NameWord> names = nameWords(asked);
+        boolean same = chunks.stream().anyMatch(chunk -> questionTerms.stream().allMatch(term -> contains(chunk, term))
+                        && names.stream().allMatch(name -> contains(chunk, name)))
+                && evidenceTerms.stream().allMatch(term -> contains(known, term));
+        if (same) {
+            return new Comparison(Outcome.SAME, List.of());
+        }
+        List<String> documentTerms = evidenceTerms.stream()
+                .map(term -> chunks.stream().map(chunk -> find(chunk, term)).flatMap(Optional::stream)
+                        .findFirst().orElseThrow())
+                .distinct()
+                .toList();
+        return new Comparison(Outcome.DIFFERENT, documentTerms);
+    }
+
+    private static Stream<String> header(ChunkDocument chunk) {
+        return Stream.concat(chunk.categoryPath().stream(), Stream.of(chunk.title(), chunk.clauseNo()));
+    }
+
+    private static List<Segment> chunkSegments(ChunkDocument chunk) {
+        return Stream.concat(header(chunk), Stream.of(chunk.content()))
+                .filter(Objects::nonNull)
+                .flatMap(text -> segments(text).stream())
+                .toList();
+    }
+
+    /** 글을 넘어 붙이지 않는 구간과 낱말로 나눈다. null은 빈 목록이다. */
+    private static List<Segment> segments(String text) {
+        List<Segment> segments = new ArrayList<>();
+        if (text == null) {
+            return segments;
+        }
+        List<Word> words = new ArrayList<>();
+        StringBuilder word = new StringBuilder();
+        List<Integer> positions = new ArrayList<>();
+        for (int i = 0; i < text.length(); i += Character.charCount(text.codePointAt(i))) {
+            int c = text.codePointAt(i);
+            boolean betweenDigits = digitAt(text, i - 1) && digitAt(text, i + 1);
+            if (betweenDigits && (c == ',' || c == '，') && digitAt(text, i + 2) && digitAt(text, i + 3)
+                    && !digitAt(text, i + 4)) {
+                continue; // 천 단위 쉼표
+            }
+            if (Character.isLetterOrDigit(c) || betweenDigits && ".,．，".indexOf(c) >= 0) {
+                for (int k = 0; k < Character.charCount(c); k++) {
+                    word.append(text.charAt(i + k));
+                    positions.add(i + k);
+                }
+                continue;
+            }
+            endWord(words, word, positions);
+            if (BOUNDARIES.indexOf(c) >= 0) {
+                endSegment(segments, text, words);
+            }
+        }
+        endWord(words, word, positions);
+        endSegment(segments, text, words);
+        return segments;
+    }
+
+    private static boolean digitAt(String text, int index) {
+        return index >= 0 && index < text.length() && Character.isDigit(text.charAt(index));
+    }
+
+    private static void endWord(List<Word> words, StringBuilder word, List<Integer> positions) {
+        if (!word.isEmpty()) {
+            words.add(new Word(word.toString(), List.copyOf(positions)));
+            word.setLength(0);
+            positions.clear();
+        }
+    }
+
+    private static void endSegment(List<Segment> segments, String source, List<Word> words) {
+        if (!words.isEmpty()) {
+            segments.add(new Segment(source, List.copyOf(words)));
+            words.clear();
+        }
+    }
+
+    /** 공백과 문장 부호를 뺀 용어. 남는 글이 없으면 빈 문자열이며 어디에도 없는 것으로 본다. */
+    private static String joined(String term) {
+        return segments(term).stream()
+                .flatMap(segment -> segment.words().stream())
+                .map(Word::text)
+                .collect(Collectors.joining());
+    }
+
+    // 낱말 자체와, 끝의 조사를 뗀 형태
+    private static Stream<String> forms(String word) {
+        return Stream.concat(Stream.of(word), PARTICLES.stream()
+                .filter(particle -> word.length() > particle.length() && word.endsWith(particle))
+                .map(particle -> word.substring(0, word.length() - particle.length())));
+    }
+
+    private static boolean contains(List<Segment> segments, String term) {
+        return find(segments, term).isPresent();
+    }
+
+    /** {@code term}과 같은 이어진 낱말을 찾아 원문에서 잘라 낸다. */
+    private static Optional<String> find(List<Segment> segments, String term) {
+        if (term.isEmpty()) {
+            return Optional.empty();
+        }
+        for (Segment segment : segments) {
+            List<Word> words = segment.words();
+            for (int start = 0; start < words.size(); start++) {
+                String prefix = "";
+                for (int end = start; end < words.size() && term.startsWith(prefix); end++) {
+                    Word last = words.get(end);
+                    String head = prefix;
+                    Optional<String> form = forms(last.text()).filter(f -> term.equals(head + f)).findFirst();
+                    if (form.isPresent()) {
+                        return Optional.of(segment.source().substring(words.get(start).positions().getFirst(),
+                                last.positions().get(form.get().length() - 1) + 1));
+                    }
+                    prefix = head + last.text();
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** 조사가 붙은 낱말과 그 바로 앞 낱말 중 빼는 목록에 없는 것. 쉼표 앞의 낱말도 고른다. */
+    private static List<NameWord> nameWords(List<Segment> question) {
+        List<NameWord> words = question.stream()
+                .flatMap(segment -> IntStream.range(0, segment.words().size())
+                        .mapToObj(index -> new NameWord(segment.words(), index)))
+                .toList();
+        return IntStream.range(0, words.size())
+                .filter(i -> hasParticle(words.get(i)) || i + 1 < words.size() && hasParticle(words.get(i + 1)))
+                .mapToObj(words::get)
+                .filter(name -> !excluded(name.segment().get(name.index()).text()))
+                .toList();
+    }
+
+    private static boolean hasParticle(NameWord word) {
+        return forms(word.segment().get(word.index()).text()).count() > 1;
+    }
+
+    private static boolean excluded(String word) {
+        return NUMBER_WORDS.contains(word) || VERB_WORDS.contains(word) || forms(word).anyMatch(form ->
+                QUESTION_WORDS.contains(form) || UNIT_WORDS.contains(form) || GENERAL_WORDS.contains(form)
+                        || VERB_ENDINGS.stream().anyMatch(form::endsWith)
+                        || NUMBER_WITH_UNIT.matcher(form).matches());
+    }
+
+    // 이름 낱말을 포함해 질문에서 이어진 낱말들을 붙인 글 가운데 하나라도 있으면 된다
+    private static boolean contains(List<Segment> chunk, NameWord name) {
+        List<Word> words = name.segment();
+        return IntStream.rangeClosed(0, name.index()).anyMatch(start -> IntStream.range(name.index(), words.size())
+                .anyMatch(end -> {
+                    String prefix = words.subList(start, end).stream().map(Word::text).collect(Collectors.joining());
+                    return forms(words.get(end).text()).anyMatch(form -> contains(chunk, prefix + form));
+                }));
+    }
+
+    /**
+     * @param text 천 단위 쉼표를 뺀 낱말
+     * @param positions {@code text}의 글자마다 원문에서의 위치
+     */
+    private record Word(String text, List<Integer> positions) {
+    }
+
+    private record Segment(String source, List<Word> words) {
+    }
+
+    private record NameWord(List<Word> segment, int index) {
     }
 
     enum Outcome {

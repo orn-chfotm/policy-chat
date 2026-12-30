@@ -88,7 +88,7 @@ public class RetrievalService {
      * @throws com.easypolicy.search.port.SearchException 조회에 실패했을 때
      */
     public Optional<ChunkDocument> findSelectedChunk(Long postId, Long chunkId) {
-        throw new UnsupportedOperationException("구현 전");
+        return findSelected(new SearchScope(List.of(postId), today()), postId, chunkId);
     }
 
     /**
@@ -97,7 +97,7 @@ public class RetrievalService {
      * @throws com.easypolicy.search.port.SearchException 조회에 실패했을 때
      */
     public boolean isSelectable(Long postId, Long chunkId) {
-        return findSelected(new SearchScope(List.of(postId), today()), postId, chunkId).isPresent();
+        return findSelectedChunk(postId, chunkId).isPresent();
     }
 
     /**

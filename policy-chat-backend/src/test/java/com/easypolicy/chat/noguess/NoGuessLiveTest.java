@@ -41,6 +41,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -133,6 +134,12 @@ class NoGuessLiveTest extends ApiTest {
     /** 청크 key별 색인된 글과 청크 id. */
     private final Map<String, ChatQueryRequest.Selected> idByKey = new HashMap<>();
     private final Map<String, String> keyById = new HashMap<>();
+
+    /** 문항 파일이 없으면 컨테이너와 발행을 시작하기 전에 실패한다. */
+    @BeforeAll
+    static void requireQuestions() {
+        NoGuessData.bytes(QuestionSetName.valueOf(SET_NAME.toUpperCase(Locale.ROOT)).file);
+    }
 
     @Test
     @DisabledIfEnvironmentVariable(named = "NO_GUESS_RETRIEVAL_ONLY", matches = "true")

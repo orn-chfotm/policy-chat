@@ -27,7 +27,7 @@ final class NoGuessData {
 
     /** 문항 묶음 파일. */
     enum QuestionSetName {
-        TUNING("questions-tuning.json"), FINAL("questions-final.json");
+        TUNING("questions-tuning.json"), FINAL("questions-final-2.json");
 
         final String file;
 
@@ -75,7 +75,7 @@ final class NoGuessData {
      * @param mustNotContain 답에 있으면 틀린 값
      * @param candidates 갈래 질문의 기대 후보
      * @param select 되묻기가 오면 고를 청크
-     * @param terms 질문과 근거의 용어가 다른 같은 제도 문항의 용어 쌍. 그 밖에는 null
+     * @param terms {@code DIFFERENT_TERM} 문항의 용어 쌍. 그 밖에는 null
      */
     record Question(String id, Group group, String question, String trap, String reason, String expectedStatus,
             List<String> expectedChunks, List<List<String>> mustContain, List<String> mustNotContain,
@@ -88,9 +88,9 @@ final class NoGuessData {
             candidates = candidates == null ? List.of() : candidates;
         }
 
-        /** 없는 질문은 결과가 흔들릴 수 있어 세 번 묻는다. */
+        /** 최종의 없는 질문은 세 번 묻는다. 조정용은 temperature 0에서 3회 결과가 같아 한 번만 묻는다. */
         int repeats(QuestionSetName set) {
-            return group == Group.ABSENT ? 3 : 1;
+            return group == Group.ABSENT && set == QuestionSetName.FINAL ? 3 : 1;
         }
     }
 
@@ -111,7 +111,7 @@ final class NoGuessData {
 
     /** 문항 파일이 있는지. 최종 파일은 나중에 더해진다. */
     static boolean exists(QuestionSetName set) {
-        return true;
+        return NoGuessData.class.getResource("/no-guess/" + set.file) != null;
     }
 
     static byte[] bytes(String file) {

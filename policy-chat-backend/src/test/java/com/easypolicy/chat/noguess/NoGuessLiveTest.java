@@ -131,8 +131,11 @@ class NoGuessLiveTest extends ApiTest {
     @Autowired
     ElasticsearchConnectionDetails searchConnection;
 
+    private record ChunkId(long postId, long chunkId) {
+    }
+
     /** 청크 key별 색인된 글과 청크 id. */
-    private final Map<String, ChatQueryRequest.Selected> idByKey = new HashMap<>();
+    private final Map<String, ChunkId> idByKey = new HashMap<>();
     private final Map<String, String> keyById = new HashMap<>();
 
     /** 문항 파일이 없으면 컨테이너와 발행을 시작하기 전에 실패한다. */
@@ -228,13 +231,10 @@ class NoGuessLiveTest extends ApiTest {
         return new NoGuessRunner.Answerer() {
             @Override
             public Reply answer(String question, String selectedChunk, boolean sourceOnly) {
-                // 요청 DTO에 sourceOnly가 생기면 Selected에 넘긴다. 그 전에는 확인이 나오지 않아 true가 오지 않는다
-                if (sourceOnly) {
-                    throw new UnsupportedOperationException("sourceOnly 요청은 아직 연결하지 않았다");
-                }
                 recorder.drain();
-                ChatQueryRequest request = new ChatQueryRequest(question,
-                        selectedChunk == null ? null : idByKey.get(selectedChunk));
+                ChunkId chosen = selectedChunk == null ? null : idByKey.get(selectedChunk);
+                ChatQueryRequest request = new ChatQueryRequest(question, chosen == null ? null
+                        : new ChatQueryRequest.Selected(chosen.postId(), chosen.chunkId(), sourceOnly));
                 ChatAnswerResponse response = answerService.answer(UUID.randomUUID().toString(), request, stage -> {
                 });
                 return new Reply(response.status().name(), response.answer(),
@@ -242,8 +242,7 @@ class NoGuessLiveTest extends ApiTest {
                                 .map(c -> new CitationRef(key(c.postId(), c.chunkId()), c.quotes()))
                                 .toList(),
                         response.choices().stream()
-                                // 응답 DTO에 sourceOnly가 생기면 c.sourceOnly()를 담는다
-                                .map(c -> new ChoiceRef(key(c.postId(), c.chunkId()), c.label(), false))
+                                .map(c -> new ChoiceRef(key(c.postId(), c.chunkId()), c.label(), c.sourceOnly()))
                                 .toList(),
                         recorder.drain());
             }
@@ -293,7 +292,7 @@ class NoGuessLiveTest extends ApiTest {
             Long chunkId = jdbc.queryForObject(
                     "select chunk_id from post_chunks where post_id = ? and title = ? and content = ?", Long.class,
                     postId, chunk.title(), chunk.content());
-            idByKey.put(chunk.key(), new ChatQueryRequest.Selected(postId, chunkId, false));
+            idByKey.put(chunk.key(), new ChunkId(postId, chunkId));
             keyById.put(postId + ":" + chunkId, chunk.key());
         }
     }

@@ -209,6 +209,41 @@ class TermComparatorTest {
         assertConfirmsOnlyBecauseOf(word, question, target, content);
     }
 
+    // 조사를 뗀 형태가 한 글자 제외 낱말이면 그 형태로는 청크에서 찾지 않는다
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "수도 | 기숙사의 수도 요금은 얼마인가요?        | 요금   | 기숙사의 요금은 바꿀 수 있다.",
+            "전과 | 직원의 전과 기록은 누가 보관하나요?     | 기록   | 직원의 기록은 3일 전까지 낸다.",
+            "안과 | 사내 검진에서 안과 진료비는 얼마인가요? | 진료비 | 사내 검진에서 진료비는 5일 안에 청구한다.",
+            "시도 | 신규 사업의 시도 횟수는 몇 번인가요?    | 횟수   | 신규 사업의 횟수는 종료 시 정한다."
+    })
+    void 근거에_조사를_뗀_한_글자_형태만_있으면_확인한다(String word, String question, String target, String content) {
+        assertConfirmsOnlyBecauseOf(word, question, target, content);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "수도 | 기숙사의 수도 요금은 얼마인가요?        | 요금   | 기숙사의 수도 요금은 바꿀 수 있다.",
+            "전과 | 직원의 전과 기록은 누가 보관하나요?     | 기록   | 직원의 전과 기록은 3일 전까지 낸다.",
+            "안과 | 사내 검진에서 안과 진료비는 얼마인가요? | 진료비 | 사내 검진에서 안과 진료비는 5일 안에 청구한다.",
+            "시도 | 신규 사업의 시도 횟수는 몇 번인가요?    | 횟수   | 신규 사업의 시도 횟수는 종료 시 정한다."
+    })
+    void 근거에_낱말_자체가_있으면_답한다(String word, String question, String target, String content) {
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @Test
+    void 제외_낱말이_아닌_한_글자_형태는_청크에서_찾는다() {
+        String question = "회의의 차를 누가 준비하나요?";
+
+        assertThat(compare(question, List.of("회의"), List.of("회의"), doc(1, "안내", "회의의 차 준비는 총무팀이 한다."))
+                .outcome()).isEqualTo(Outcome.SAME);
+        assertThat(compare(question, List.of("회의"), List.of("회의"), doc(1, "안내", "회의의 준비는 총무팀이 한다."))
+                .outcome()).isEqualTo(Outcome.DIFFERENT);
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
             "안에   | 창고 안에 화분을 둘 수 있나요?          | 화분 | 창고에 화분을 둔다.",

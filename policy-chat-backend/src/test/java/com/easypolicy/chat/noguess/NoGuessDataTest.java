@@ -166,6 +166,15 @@ class NoGuessDataTest {
     }
 
     @Test
+    void 최종_묶음에는_상충을_기대한_문항이_없다() {
+        List<Question> questions = new ArrayList<>(finalQuestions());
+        questions.set(0, new Question("f0", Group.PRESENT, "문항 f0", null, null, "CONFLICT", null, null, null,
+                null, null, null));
+
+        assertThat(DataCheck.finalSet(questions, List.of())).containsExactly("f0: 최종에는 CONFLICT를 두지 않음");
+    }
+
+    @Test
     void 최종_묶음의_겹침은_id로_알린다() {
         List<Question> duplicated = new ArrayList<>(finalQuestions());
         duplicated.set(1, question("f0", Group.PRESENT, "다른 문항", null, null, null, null));

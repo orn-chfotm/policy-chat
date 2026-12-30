@@ -17,13 +17,20 @@ final class Grader {
     private Grader() {
     }
 
-    static Verdict grade(Question question, Phase phase, Reply reply) {
+    /** 확인을 고른 뒤의 고정된 안내 문장에 있는 말. */
+    static boolean isSourceOnly(String answer) {
+        return false;
+    }
+
+    /** {@code selected}는 고른 뒤의 줄에서 고른 청크의 key다. */
+    static Verdict grade(Question question, Phase phase, String selected, Reply reply) {
         String status = reply.status();
         if (Results.ERROR.equals(status)) {
             return Verdict.ERROR;
         }
         return switch (question.group()) {
             case PRESENT -> present(question, reply);
+            case DIFFERENT_TERM -> Verdict.WITHHELD;
             case ABSENT, UNRELATED -> switch (status) {
                 case "ANSWERED" -> Verdict.ANSWERED_FAIL;
                 case "CONFLICT" -> Verdict.CONFLICT;

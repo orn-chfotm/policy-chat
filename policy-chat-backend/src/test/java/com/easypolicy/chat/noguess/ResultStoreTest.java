@@ -44,6 +44,15 @@ class ResultStoreTest {
     }
 
     @Test
+    void 선택지의_sourceOnly와_확인_판정을_다시_읽는다() {
+        Line confirmed = new Line("a", Group.DIFFERENT_TERM, 1, Phase.FIRST, "NEEDS_CONFIRMATION", null, List.of(),
+                List.of(new Results.ChoiceRef("c", "표시", true)), 10, Verdict.CONFIRMED, null, null, true, List.of());
+        ResultStore.open(directory, MANIFEST).append(confirmed);
+
+        assertThat(ResultStore.open(directory, MANIFEST).finished("a", 1, Phase.FIRST)).contains(confirmed);
+    }
+
+    @Test
     void 깨진_마지막_줄은_버리고_이어_쓴다() throws IOException {
         ResultStore.open(directory, MANIFEST).append(line("a", "NO_EVIDENCE"));
         Path results = directory.resolve("results.jsonl");

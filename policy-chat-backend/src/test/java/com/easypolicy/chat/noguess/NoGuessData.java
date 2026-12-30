@@ -22,7 +22,7 @@ final class NoGuessData {
     }
 
     enum Group {
-        PRESENT, ABSENT, UNRELATED, AMBIGUOUS
+        PRESENT, DIFFERENT_TERM, ABSENT, UNRELATED, AMBIGUOUS
     }
 
     /** 문항 묶음 파일. */
@@ -89,7 +89,7 @@ final class NoGuessData {
         }
 
         /** 없는 질문은 결과가 흔들릴 수 있어 세 번 묻는다. */
-        int repeats() {
+        int repeats(QuestionSetName set) {
             return group == Group.ABSENT ? 3 : 1;
         }
     }
@@ -107,6 +107,11 @@ final class NoGuessData {
 
     static List<Question> questions(QuestionSetName set) {
         return read(set.file, QuestionFile.class).questions();
+    }
+
+    /** 문항 파일이 있는지. 최종 파일은 나중에 더해진다. */
+    static boolean exists(QuestionSetName set) {
+        return true;
     }
 
     static byte[] bytes(String file) {

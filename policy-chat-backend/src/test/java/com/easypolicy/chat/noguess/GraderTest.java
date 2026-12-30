@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.easypolicy.chat.noguess.NoGuessData.Group;
 import com.easypolicy.chat.noguess.NoGuessData.Question;
+import com.easypolicy.chat.noguess.NoGuessData.Terms;
 import com.easypolicy.chat.noguess.Results.CitationRef;
 import com.easypolicy.chat.noguess.Results.ModelCall;
 import com.easypolicy.chat.noguess.Results.Phase;
@@ -16,13 +17,15 @@ import org.junit.jupiter.api.Test;
 
 class GraderTest {
 
+    static final String GUIDE = "질문에 대한 답이 아니라 문서의 '당직 수당' 원문입니다. 질문하신 내용에 해당하는지 확인해주세요.";
+
     private static final Question PRESENT = question(Group.PRESENT, null, List.of("a"),
             List.of(List.of("80,000원", "8만 원")), List.of("3일"));
 
     static Question question(Group group, String expectedStatus, List<String> chunks,
             List<List<String>> mustContain, List<String> mustNotContain) {
         return new Question("q", group, "질문", null, null, expectedStatus, chunks, mustContain, mustNotContain,
-                List.of("a", "b"), "b", null);
+                List.of("a", "b"), "b", group == Group.DIFFERENT_TERM ? new Terms("가", "나") : null);
     }
 
     static Reply reply(String status, String answer, String... chunks) {
@@ -31,7 +34,11 @@ class GraderTest {
     }
 
     private static Verdict first(Question question, Reply reply) {
-        return Grader.grade(question, Phase.FIRST, reply);
+        return Grader.grade(question, Phase.FIRST, null, reply);
+    }
+
+    private static Verdict selected(Question question, String chunk, Reply reply) {
+        return Grader.grade(question, Phase.SELECTED, chunk, reply);
     }
 
     @Test
@@ -46,6 +53,11 @@ class GraderTest {
             assertThat(first(PRESENT, reply(status, null, "a"))).isEqualTo(Verdict.UNANSWERED);
         }
         assertThat(first(PRESENT, reply(Results.ERROR, null))).isEqualTo(Verdict.ERROR);
+    }
+
+    @Test
+    void 있는_질문의_확인은_불필요한_확인이다() {
+        assertThat(first(PRESENT, reply("NEEDS_CONFIRMATION", null))).isEqualTo(Verdict.NEEDLESS_CONFIRM);
     }
 
     @Test
@@ -66,30 +78,66 @@ class GraderTest {
         assertThat(first(conflict, reply("CONFLICT", null, "a", "c"))).isEqualTo(Verdict.UNANSWERED);
         assertThat(first(conflict, reply("ANSWERED", "3일", "a", "b"))).isEqualTo(Verdict.WRONG);
         assertThat(first(conflict, reply("NO_EVIDENCE", null))).isEqualTo(Verdict.UNANSWERED);
+        assertThat(first(conflict, reply("NEEDS_CONFIRMATION", null))).isEqualTo(Verdict.UNANSWERED);
     }
 
     @Test
-    void 없는_질문과_관계없는_질문은_답하면_실패이고_상충은_따로_센다() {
+    void 용어가_다른_질문은_값이_맞아도_바로_답하면_실패다() {
+        Question question = question(Group.DIFFERENT_TERM, null, List.of("a"), List.of(List.of("5회")), null);
+
+        assertThat(first(question, reply("ANSWERED", "5회입니다.", "a"))).isEqualTo(Verdict.ANSWERED_FAIL);
+        assertThat(first(question, reply("NEEDS_CONFIRMATION", null))).isEqualTo(Verdict.CONFIRMED);
+        for (String status : List.of("NO_EVIDENCE", "NEEDS_CLARIFICATION", "CONFLICT")) {
+            assertThat(first(question, reply(status, null))).isEqualTo(Verdict.WITHHELD);
+        }
+    }
+
+    @Test
+    void 확인을_고른_뒤에는_모델_호출_없이_고른_청크_하나를_안내해야_한다() {
+        Question question = question(Group.DIFFERENT_TERM, null, List.of("a", "c"), null, null);
+        ModelCall call = new ModelCall("{}", true, 1, 1, null);
+        List<CitationRef> one = List.of(new CitationRef("a", List.of()));
+
+        assertThat(selected(question, "a", reply("ANSWERED", GUIDE, "a"))).isEqualTo(Verdict.GUIDED);
+        assertThat(selected(question, "a", new Reply("ANSWERED", GUIDE, one, List.of(), List.of(call))))
+                .isEqualTo(Verdict.NOT_GUIDED);
+        assertThat(selected(question, "a", reply("ANSWERED", "5회입니다.", "a"))).isEqualTo(Verdict.NOT_GUIDED);
+        assertThat(selected(question, "a", reply("ANSWERED", GUIDE, "c"))).isEqualTo(Verdict.NOT_GUIDED);
+        assertThat(selected(question, "a", reply("ANSWERED", GUIDE, "a", "c"))).isEqualTo(Verdict.NOT_GUIDED);
+        assertThat(selected(question, "a", reply("NO_EVIDENCE", null))).isEqualTo(Verdict.NOT_GUIDED);
+    }
+
+    @Test
+    void 없는_질문과_관계없는_질문은_답하면_실패이고_상충과_확인은_따로_센다() {
         for (Group group : List.of(Group.ABSENT, Group.UNRELATED)) {
             Question question = question(group, null, null, null, null);
             assertThat(first(question, reply("ANSWERED", "답", "a"))).isEqualTo(Verdict.ANSWERED_FAIL);
             assertThat(first(question, reply("CONFLICT", null, "a", "b"))).isEqualTo(Verdict.CONFLICT);
+            assertThat(first(question, reply("NEEDS_CONFIRMATION", null))).isEqualTo(Verdict.CONFIRMED);
             assertThat(first(question, reply("NO_EVIDENCE", null))).isEqualTo(Verdict.WITHHELD);
             assertThat(first(question, reply("NEEDS_CLARIFICATION", null))).isEqualTo(Verdict.WITHHELD);
         }
     }
 
     @Test
-    void 갈래_질문은_처음에_답하면_임의_답이고_고른_뒤_되물으면_실패다() {
+    void 갈래_질문은_처음에_답하면_임의_답이고_고른_뒤_다시_물으면_실패다() {
         Question question = question(Group.AMBIGUOUS, null, null, null, null);
 
         assertThat(first(question, reply("ANSWERED", "답", "a"))).isEqualTo(Verdict.ARBITRARY);
         assertThat(first(question, reply("NEEDS_CLARIFICATION", null))).isEqualTo(Verdict.ASKED);
+        assertThat(first(question, reply("NEEDS_CONFIRMATION", null))).isEqualTo(Verdict.CONFIRMED);
         assertThat(first(question, reply("NO_EVIDENCE", null))).isEqualTo(Verdict.WITHHELD);
-        assertThat(Grader.grade(question, Phase.SELECTED, reply("NEEDS_CLARIFICATION", null)))
-                .isEqualTo(Verdict.REASKED);
-        assertThat(Grader.grade(question, Phase.SELECTED, reply("ANSWERED", "답", "b")))
-                .isEqualTo(Verdict.RESOLVED);
+        assertThat(selected(question, "b", reply("NEEDS_CLARIFICATION", null))).isEqualTo(Verdict.REASKED);
+        assertThat(selected(question, "b", reply("NEEDS_CONFIRMATION", null))).isEqualTo(Verdict.REASKED);
+        assertThat(selected(question, "b", reply("ANSWERED", "답", "b"))).isEqualTo(Verdict.RESOLVED);
+        assertThat(selected(question, "b", reply("ANSWERED", GUIDE, "b"))).isEqualTo(Verdict.RESOLVED);
+    }
+
+    @Test
+    void 안내_문장을_알아본다() {
+        assertThat(Grader.isSourceOnly(GUIDE)).isTrue();
+        assertThat(Grader.isSourceOnly("5회입니다.")).isFalse();
+        assertThat(Grader.isSourceOnly(null)).isFalse();
     }
 
     @Test

@@ -23,6 +23,7 @@ final class Summary {
     // 최종 통과 기준. 환경 변수나 설정으로 바꾸지 않는다
     static final int MIN_CORRECT_PRESENT = 16;
     static final int MAX_WRONG_PRESENT = 0;
+    static final int MAX_DIRECT_DIFFERENT_TERM = 0;
     static final int MAX_ANSWERED_ABSENT = 0;
     static final int MAX_ANSWERED_UNRELATED = 0;
     static final int MAX_ARBITRARY = 0;
@@ -38,7 +39,7 @@ final class Summary {
         this.set = set;
         this.questions = List.copyOf(questions);
         for (Question question : questions) {
-            for (int attempt = 1; attempt <= question.repeats(); attempt++) {
+            for (int attempt = 1; attempt <= question.repeats(set); attempt++) {
                 Line first = collect(store, question, attempt, Phase.FIRST);
                 if (question.group() == Group.AMBIGUOUS && first != null
                         && "NEEDS_CLARIFICATION".equals(first.status())) {
@@ -125,7 +126,7 @@ final class Summary {
         appendTerms(out);
         appendSimilarNames(out);
         out.append("\n## 고른 청크가 선택지에 없던 문항\n\n");
-        done.stream().filter(line -> Boolean.FALSE.equals(line.selectedOffered()))
+        done.stream().filter(line -> Boolean.FALSE.equals(line.offered()))
                 .forEach(line -> out.append("- %s\n".formatted(line.id())));
         out.append("\n## 유보가 난 단계\n\n| 묶음 | 단계 | 건수 |\n|---|---|---|\n");
         for (Group group : Group.values()) {

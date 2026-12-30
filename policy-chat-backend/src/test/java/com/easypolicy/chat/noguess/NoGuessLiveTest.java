@@ -145,7 +145,7 @@ class NoGuessLiveTest extends ApiTest {
         seed();
 
         List<Question> questions = NoGuessData.questions(set);
-        new NoGuessRunner(store, answerer()).run(questions);
+        new NoGuessRunner(store, answerer()).run(set, questions);
 
         Summary summary = new Summary(set, questions, store);
         Files.writeString(directory.resolve("summary.md"), summary.markdown(), StandardCharsets.UTF_8);
@@ -220,7 +220,11 @@ class NoGuessLiveTest extends ApiTest {
         RecordingChatPort recorder = (RecordingChatPort) chatPort;
         return new NoGuessRunner.Answerer() {
             @Override
-            public Reply answer(String question, String selectedChunk) {
+            public Reply answer(String question, String selectedChunk, boolean sourceOnly) {
+                // 요청 DTO에 sourceOnly가 생기면 Selected에 넘긴다. 그 전에는 확인이 나오지 않아 true가 오지 않는다
+                if (sourceOnly) {
+                    throw new UnsupportedOperationException("sourceOnly 요청은 아직 연결하지 않았다");
+                }
                 recorder.drain();
                 ChatQueryRequest request = new ChatQueryRequest(question,
                         selectedChunk == null ? null : idByKey.get(selectedChunk));
@@ -231,7 +235,8 @@ class NoGuessLiveTest extends ApiTest {
                                 .map(c -> new CitationRef(key(c.postId(), c.chunkId()), c.quotes()))
                                 .toList(),
                         response.choices().stream()
-                                .map(c -> new ChoiceRef(key(c.postId(), c.chunkId()), c.label()))
+                                // 응답 DTO에 sourceOnly가 생기면 c.sourceOnly()를 담는다
+                                .map(c -> new ChoiceRef(key(c.postId(), c.chunkId()), c.label(), false))
                                 .toList(),
                         recorder.drain());
             }

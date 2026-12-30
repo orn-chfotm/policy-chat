@@ -48,7 +48,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 class AnswerServiceTest extends AnswerTestSupport {
 
     private static final ChatQueryRequest SELECTED_REQUEST =
-            new ChatQueryRequest(QUESTION, new ChatQueryRequest.Selected(1L, 1L));
+            new ChatQueryRequest(QUESTION, new ChatQueryRequest.Selected(1L, 1L, false));
 
     // ---- 모델 호출 전 ----
 
@@ -509,7 +509,10 @@ class AnswerServiceTest extends AnswerTestSupport {
                 answered("비밀출력 답", evidence("S1", "비밀출력 가짜 근거")),
                 "{\"result\": 비밀출력",
                 "비밀출력",
-                output("비밀출력", List.of(), List.of(), ""));
+                output("비밀출력", List.of(), List.of(), ""),
+                answeredAbout(List.of("비밀출력"), List.of("보관함"), "답", evidence("S1", quote)),
+                answeredAbout(List.of("보관함"), List.of("비밀출력"), "답", evidence("S1", quote)),
+                answeredAbout(List.of("보관함"), List.of("비밀근거"), "비밀출력 답", evidence("S1", quote)));
     }
 
     @ParameterizedTest

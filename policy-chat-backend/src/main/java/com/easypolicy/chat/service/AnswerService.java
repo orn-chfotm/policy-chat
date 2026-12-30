@@ -5,9 +5,11 @@ import com.easypolicy.ai.port.ChatModelException;
 import com.easypolicy.ai.port.ChatPort;
 import com.easypolicy.ai.port.EmbeddingException;
 import com.easypolicy.chat.code.ChatExceptionCode;
+import com.easypolicy.chat.dto.AnswerStatus;
 import com.easypolicy.chat.dto.ChatAnswerResponse;
 import com.easypolicy.chat.dto.ChatQueryRequest;
 import com.easypolicy.chat.dto.ChatStage;
+import com.easypolicy.chat.dto.ContextChunk;
 import com.easypolicy.chat.dto.RetrievedContext;
 import com.easypolicy.global.error.code.SystemExceptionCode;
 import com.easypolicy.global.error.exception.ApplicationException;
@@ -20,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -30,6 +33,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class AnswerService {
+
+    private static final int MAX_CONFIRMATION_CHOICES = 4;
 
     private final RetrievalService retrievalService;
     private final PromptBuilder promptBuilder;
@@ -52,6 +57,12 @@ public class AnswerService {
     public ChatAnswerResponse answer(String requestId, ChatQueryRequest request, Consumer<ChatStage> progress) {
         progress.accept(ChatStage.GENERATING);
         ChatQueryRequest.Selected selected = request.selected();
+        if (selected != null && selected.sourceOnly()) {
+            // 확인에서 고른 청크는 검색과 모델 호출 없이 원문을 보인다
+            return original(requestId, translated(
+                    () -> retrievalService.findSelectedChunk(selected.postId(), selected.chunkId()))
+                    .orElseThrow(() -> new ApplicationException(ChatExceptionCode.CHAT_SELECTION_EXPIRED)));
+        }
         RetrievedContext context = translated(() -> retrieve(request));
         if (!hasEvidence(context, selected != null)) {
             return ChatAnswerResponse.noEvidence(requestId);
@@ -61,7 +72,10 @@ public class AnswerService {
         progress.accept(ChatStage.VERIFYING);
         CitationValidator.Verdict verdict =
                 citationValidator.validate(completion, context.chunks(), selected == null);
-        return respond(requestId, verdict);
+        // 용어는 기존 검사를 모두 통과한 답만 비교한다
+        return verdict.status() == AnswerStatus.ANSWERED
+                ? compared(requestId, request, context.chunks(), verdict)
+                : respond(requestId, verdict);
     }
 
     /**
@@ -97,6 +111,56 @@ public class AnswerService {
         return selected || context.clauseMatched() || score != null && score >= properties.minVectorScore();
     }
 
+    /**
+     * 용어가 같으면 답하고, 다르면 모델의 답을 버린다(D-38). 처음 묻는 질문은 확인을 돌려주고, 되묻기에서 고른 요청은
+     * 다시 확인하지 않고 고른 청크의 원문을 보인다.
+     */
+    private ChatAnswerResponse compared(String requestId, ChatQueryRequest request, List<ContextChunk> context,
+            CitationValidator.Verdict verdict) {
+        ChatQueryRequest.Selected selected = request.selected();
+        ChunkDocument chosen = selected == null ? null : context.stream()
+                .map(ContextChunk::chunk)
+                .filter(chunk -> chunk.postId().equals(selected.postId())
+                        && chunk.chunkId().equals(selected.chunkId()))
+                .findFirst()
+                .orElseThrow();
+        Set<ChunkDocument> citedChunks = verdict.cited().stream()
+                .map(CitationValidator.Cited::chunk)
+                .collect(Collectors.toSet());
+        // 선택지는 모델이 적은 순서가 아니라 근거를 준 순서다
+        List<ChunkDocument> cited = context.stream()
+                .map(ContextChunk::chunk)
+                .filter(citedChunks::contains)
+                .toList();
+        TermComparator.Comparison comparison = TermComparator.compare(request.question(), verdict.questionTargets(),
+                verdict.evidenceTargets(), cited, chosen);
+        return switch (comparison.outcome()) {
+            case SAME -> respond(requestId, verdict);
+            case INVALID -> ChatAnswerResponse.noEvidence(requestId);
+            case DIFFERENT -> {
+                if (chosen != null) {
+                    yield original(requestId, chosen);
+                }
+                List<ChunkDocument> choices = cited.stream().limit(MAX_CONFIRMATION_CHOICES).toList();
+                ChatAnswerResponse response = ChatAnswerResponse.needsConfirmation(requestId,
+                        comparison.documentTerms(), ChoiceLabels.of(choices, true));
+                yield retrievalService.isStillValid(cited) ? response : ChatAnswerResponse.noEvidence(requestId);
+            }
+        };
+    }
+
+    /** 청크 원문을 고정 문구와 함께 보인다. PDF 청크는 본문 전체가 근거 하나다. */
+    private ChatAnswerResponse original(String requestId, ChunkDocument chunk) {
+        List<String> quotes = chunk.sourceAnchor().stream().anyMatch(anchor -> anchor.fileId() != null)
+                ? List.of(chunk.content()) : List.of();
+        Optional<List<ChatAnswerResponse.Citation>> citations =
+                citations(List.of(new CitationValidator.Cited(PromptBuilder.sourceId(0), chunk, quotes)));
+        if (citations.isEmpty() || !retrievalService.isStillValid(List.of(chunk))) {
+            return ChatAnswerResponse.noEvidence(requestId);
+        }
+        return ChatAnswerResponse.original(requestId, citations.get().getFirst());
+    }
+
     /** 응답을 만든 뒤, 담은 출처가 그 사이에도 유효한지 확인한다. */
     private ChatAnswerResponse respond(String requestId, CitationValidator.Verdict verdict) {
         ChatAnswerResponse response;
@@ -114,7 +178,7 @@ public class AnswerService {
             }
             case NEEDS_CLARIFICATION -> {
                 used = verdict.candidates();
-                response = ChatAnswerResponse.needsClarification(requestId, ChoiceLabels.of(used));
+                response = ChatAnswerResponse.needsClarification(requestId, ChoiceLabels.of(used, false));
             }
             default -> {
                 return ChatAnswerResponse.noEvidence(requestId);

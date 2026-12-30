@@ -104,15 +104,21 @@ public class PromptBuilder {
                 "type", "object",
                 "properties", ordered("sourceId", string, "quote", string),
                 "required", List.of("sourceId", "quote"));
+        Map<String, Object> strings = ordered("type", "array", "items", string);
         return ordered(
                 "type", "object",
                 "properties", ordered(
-                        "result", ordered("type", "string",
-                                "enum", Arrays.stream(AnswerStatus.values()).map(Enum::name).toList()),
+                        "questionTarget", strings,
                         "evidence", ordered("type", "array", "items", evidence),
-                        "candidates", ordered("type", "array", "items", string),
+                        "evidenceTarget", strings,
+                        "result", ordered("type", "string",
+                                "enum", Arrays.stream(AnswerStatus.values())
+                                        .filter(status -> status != AnswerStatus.NEEDS_CONFIRMATION)
+                                        .map(Enum::name)
+                                        .toList()),
+                        "candidates", strings,
                         "answer", string),
-                "required", List.of("result", "evidence", "candidates", "answer"));
+                "required", List.of("questionTarget", "evidence", "evidenceTarget", "result", "candidates", "answer"));
     }
 
     private static Map<String, Object> ordered(Object... keysAndValues) {

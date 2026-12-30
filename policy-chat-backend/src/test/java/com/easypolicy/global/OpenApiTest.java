@@ -77,6 +77,14 @@ class OpenApiTest extends ApiTest {
     }
 
     @Test
+    void documentsOptionalSourceOnly() throws Exception {
+        var docs = getJson("/v3/api-docs").andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.Selected.properties.sourceOnly.type").value("boolean"));
+        assertThat(ApiTest.<Object>read(docs, "$.components.schemas.Selected").toString())
+                .doesNotContain("required=[postId, chunkId, sourceOnly]");
+    }
+
+    @Test
     void wrapsUnknownPathAndMethod() throws Exception {
         getJson("/api/none").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
         putJson("{}", "/api/boards").andExpect(status().isMethodNotAllowed())

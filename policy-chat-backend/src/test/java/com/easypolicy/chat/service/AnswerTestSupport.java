@@ -63,7 +63,7 @@ abstract class AnswerTestSupport {
     }
 
     ChatAnswerResponse askSelected() {
-        return service().answer(REQUEST_ID, new ChatQueryRequest(QUESTION, new ChatQueryRequest.Selected(1L, 1L)),
+        return service().answer(REQUEST_ID, new ChatQueryRequest(QUESTION, new ChatQueryRequest.Selected(1L, 1L, false)),
                 stages::add);
     }
 
@@ -103,9 +103,29 @@ abstract class AnswerTestSupport {
         assertThat(response.choices()).isEmpty();
     }
 
+    /** 점수 하한을 넘는 검색 결과를 주고 {@code question}을 묻는다. */
+    ChatAnswerResponse ask(String question, ChunkDocument... chunks) {
+        when(retrievalService.retrieve(question)).thenReturn(context(0.9, false, false, chunks));
+        return service().answer(REQUEST_ID, new ChatQueryRequest(question, null), stages::add);
+    }
+
+    /** 되묻기에서 1번 글의 1번 청크를 고른 요청. */
+    ChatAnswerResponse askSelected(String question, ChunkDocument... chunks) {
+        selected(context(null, false, false, chunks));
+        return service().answer(REQUEST_ID,
+                new ChatQueryRequest(question, new ChatQueryRequest.Selected(1L, 1L, false)), stages::add);
+    }
+
+    /** 대상이 {@link #QUESTION}, {@link #CONTENT}와 같은 용어인 답. */
     @SafeVarargs
     static String answered(String answer, Map<String, String>... evidence) {
         return output("ANSWERED", List.of(evidence), List.of(), answer);
+    }
+
+    @SafeVarargs
+    static String answeredAbout(List<String> questionTarget, List<String> evidenceTarget, String answer,
+            Map<String, String>... evidence) {
+        return output(questionTarget, List.of(evidence), evidenceTarget, "ANSWERED", List.of(), answer);
     }
 
     @SafeVarargs
@@ -125,9 +145,18 @@ abstract class AnswerTestSupport {
     }
 
     static String output(String result, List<Map<String, String>> evidence, List<String> candidates, String answer) {
+        // 답이 아닌 결과는 용어를 비교하지 않으므로 대상을 비운다
+        List<String> target = "ANSWERED".equals(result) ? List.of("보관함") : List.of();
+        return output(target, evidence, target, result, candidates, answer);
+    }
+
+    static String output(List<String> questionTarget, List<Map<String, String>> evidence, List<String> evidenceTarget,
+            String result, List<String> candidates, String answer) {
         Map<String, Object> output = new LinkedHashMap<>();
-        output.put("result", result);
+        output.put("questionTarget", questionTarget);
         output.put("evidence", evidence);
+        output.put("evidenceTarget", evidenceTarget);
+        output.put("result", result);
         output.put("candidates", candidates);
         output.put("answer", answer);
         return JSON.writeValueAsString(output);

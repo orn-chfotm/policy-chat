@@ -55,7 +55,7 @@ class ChatQueryRequestTest {
             "3 | -1 | selected.chunkId"
     })
     void 고른_청크의_값은_모두_필수이고_양수다(Long postId, Long chunkId, String field) {
-        var request = new ChatQueryRequest("질문", new ChatQueryRequest.Selected(postId, chunkId));
+        var request = new ChatQueryRequest("질문", new ChatQueryRequest.Selected(postId, chunkId, false));
 
         assertThat(invalidFields(request)).containsExactly(field);
     }
@@ -67,7 +67,24 @@ class ChatQueryRequestTest {
                 ChatQueryRequest.class);
 
         assertThat(request).isEqualTo(new ChatQueryRequest("휴가는 며칠 전에 신청하나요?",
-                new ChatQueryRequest.Selected(3L, 25L)));
+                new ChatQueryRequest.Selected(3L, 25L, false)));
+        assertThat(invalidFields(request)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "                     | false",
+            ",\"sourceOnly\":null  | false",
+            ",\"sourceOnly\":false | false",
+            ",\"sourceOnly\":true  | true"
+    })
+    void sourceOnly는_없으면_false다(String field, boolean expected) {
+        String json = "{\"question\":\"질문\",\"selected\":{\"postId\":3,\"chunkId\":25" + (field == null ? "" : field)
+                + "}}";
+
+        var request = JsonMapper.builder().build().readValue(json, ChatQueryRequest.class);
+
+        assertThat(request.selected().sourceOnly()).isEqualTo(expected);
         assertThat(invalidFields(request)).isEmpty();
     }
 

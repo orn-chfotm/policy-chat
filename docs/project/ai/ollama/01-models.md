@@ -81,16 +81,18 @@ POST http://ollama-llm:11434/api/chat
 ```json
 { "type": "object",
   "properties": {
-    "result": { "type": "string", "enum": ["ANSWERED", "NO_EVIDENCE", "CONFLICT", "NEEDS_CLARIFICATION"] },
+    "questionTarget": { "type": "array", "items": { "type": "string" } },
     "evidence": { "type": "array", "items": { "type": "object",
       "properties": { "sourceId": { "type": "string" }, "quote": { "type": "string" } },
       "required": ["sourceId", "quote"] } },
+    "evidenceTarget": { "type": "array", "items": { "type": "string" } },
+    "result": { "type": "string", "enum": ["ANSWERED", "NO_EVIDENCE", "CONFLICT", "NEEDS_CLARIFICATION"] },
     "candidates": { "type": "array", "items": { "type": "string" } },
     "answer": { "type": "string" } },
-  "required": ["result", "evidence", "candidates", "answer"] }
+  "required": ["questionTarget", "evidence", "evidenceTarget", "result", "candidates", "answer"] }
 ```
 
-- 답보다 근거를 먼저 쓰게 한다. Spring AI의 `OllamaApi.ChatRequest`에 schema는 `format`, 생각 끄기는 `ThinkOption.ThinkBoolean.DISABLED`로 넣는다.
+- 질문의 대상, 근거, 근거의 대상을 결과 종류와 답보다 먼저 쓰게 한다. Spring AI의 `OllamaApi.ChatRequest`에 schema는 `format`, 생각 끄기는 `ThinkOption.ThinkBoolean.DISABLED`로 넣는다.
 - `think`를 빼면 `qwen3.5:4b`는 생각 출력에 출력 토큰을 먼저 쓴다. 응답의 `thinking`은 읽지도 남기지도 않는다.
 - 형식에 맞는다고 내용이 맞는 것은 아니다. 검증은 [질문 응답](../rag/01-query.md) 7절을 따른다.
 
@@ -114,6 +116,8 @@ POST http://ollama-llm:11434/api/chat
 4. 근거가 부족하거나 충돌하면 담당 부서를 안내한다.
 5. 모델의 생각 출력은 사용자에게 전달하지 않는다.
 6. 청킹과 임베딩에 Qwen을 쓰지 않는다.
+7. 질문의 대상과 근거의 대상을 각각 원문의 낱말 그대로 적게 한다. 누구의 무엇에 관한 것인지 사람, 장소, 조건까지 빠짐없이 적는다. 용어가 달라도 모델이 같은 제도인지 정하지 않으며, 코드가 비교해 다르면 사용자에게 확인한다([질문 응답](../rag/01-query.md) 7절, D-38). 일반 상식이나 법 지식으로 채우지 않는다.
+8. 시스템 지침은 `policy-chat-backend/src/main/resources/prompts/chat-system.md`에 둔다. `PromptBuilder`가 시작할 때 한 번 읽어 근거, 질문과 합치고 `AnswerService`가 `ChatPort`로 보낸다.
 
 ## 6. 모델 파일 (참고)
 

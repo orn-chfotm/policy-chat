@@ -10,7 +10,7 @@ paths:
 ## 1. 핵심 규칙
 1. 환경이나 운영 중에 바뀔 수 있는 값은 yml에 둔다. 바꾸면 코드도 함께 바꿔야 하는 값(벡터 차원, 인덱스 이름)은 상수로 둔다.
 2. 접두사마다 `@ConfigurationProperties` record를 하나 만들고 필요한 Bean이 함께 주입받는다. 모든 설정을 한 클래스에 모으지 않는다.
-3. 키 문자열은 yml과 그 record에만 둔다. 운영 코드(`src/main/java`)에서 `@Value`를 쓰지 않는다.
+3. 키 문자열은 yml과 그 record에만 둔다. `@ConditionalOnProperty`의 조건과, 설정이 잘못돼 시작을 막을 때 고칠 키를 알리는 오류 문구는 예외다. 운영 코드(`src/main/java`)에서 `@Value`를 쓰지 않는다.
 
 | 상황 | 방식 | 이유 |
 |---|---|---|
@@ -49,7 +49,7 @@ public record ChatProperties(@Positive int contextTokens) {
 }
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(ChatProperties.class) // 등록은 그 도메인의 설정 클래스에서 한 번
+@EnableConfigurationProperties(ChatProperties.class) // 등록은 접두사마다 한 곳에서
 public class ChatConfig {
     // Clock Bean 생략
 }
@@ -67,6 +67,8 @@ public PostFileStorage(@Value("${easy-policy.storage.path}") Path root) {
 ```
 
 `context-tokens`는 `contextTokens`로 들어온다. 시간은 `Duration`(`5m`), 경로는 `Path`로 받는다. 생성자가 하나인 record에는 `@ConstructorBinding`이 필요 없다.
+
+등록은 그 도메인의 설정 클래스에 한다. 설정 클래스가 없으면 그 설정을 쓰는 Bean 클래스 하나에 붙인다.
 
 ### 3.2 앞부분이 같고 뒷부분이 다를 때: 객체 안의 객체
 
@@ -157,7 +159,7 @@ registry.addMapping("/api/chat/query").allowedOrigins(properties.allowedOrigins(
 
 ### 3.5 주기 실행
 
-`@Scheduled(fixedDelayString = "${...}")` 대신 record 값으로 등록한다. 조건은 키를 적는 예외다.
+`@Scheduled(fixedDelayString = "${...}")` 대신 record 값으로 등록한다. 실행 여부도 record 값으로 확인한다.
 
 ```java
 @Component
@@ -226,7 +228,7 @@ public record IndexingProperties(@NotNull Duration lease, @NotNull Duration hear
 2. 프로파일 yml에만 있는 값이면 `src/test/resources/config/application.yml`에도 넣는다. 기본 테스트는 프로파일 없이 실행한다.
 3. 새 환경 변수면 `docker-compose.yml`과 [Docker 배포](../../../../docs/project/infra/docker/01-deployment.md)를 고친다.
 
-키 변경: 모든 `application*.yml`(테스트 포함), record의 필드나 접두사, `@ConditionalOnProperty`, 테스트의 `properties`·`withPropertyValues`, 문서를 고친다. yml에 남은 옛 키는 오류 없이 무시되므로 저장소 전체에서 옛 키를 검색해 확인한다.
+키 변경: 모든 `application*.yml`(테스트 포함), record의 필드나 접두사, `@ConditionalOnProperty`, 테스트의 `properties`·`withPropertyValues`, 오류 문구, 문서를 고친다. yml에 남은 옛 키는 오류 없이 무시되므로 저장소 전체에서 옛 키를 검색해 확인한다.
 
 ## 6. 프로파일 지정
 

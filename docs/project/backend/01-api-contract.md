@@ -151,13 +151,13 @@ POST /api/chat/query
 Content-Type: application/json
 Accept: text/event-stream, application/json
 
-{ "question": "휴가는 며칠 전에 신청하나요?", "selected": { "postId": 3, "chunkId": 25 } }
+{ "question": "휴가는 며칠 전에 신청하나요?", "selected": { "postId": 3, "chunkId": 25, "sourceOnly": false } }
 ```
 
 | 필드 | 규칙 |
 |---|---|
 | `question` | 필수. 앞뒤 공백을 뺀 1~500자 |
-| `selected` | 되묻기에서 고른 청크. 처음 묻는 질문에는 넣지 않는다. 넣으면 `postId`, `chunkId` 모두 필수 |
+| `selected` | 되묻기나 확인에서 고른 청크. 처음 묻는 질문에는 넣지 않는다. 넣으면 `postId`, `chunkId` 모두 필수. `sourceOnly`는 고른 선택지의 값을 그대로 넣으며 없으면 false다. true면 모델을 부르지 않고 그 청크의 원문을 보인다 |
 
 - 이전 대화를 받는 필드는 없다.
 - `Content-Type`이 JSON이 아니면 415다.
@@ -188,19 +188,22 @@ SSE `result` 이벤트의 `data`다. `{ "data": ... }`로 감싸지 않는다. �
 
 | `status` | `answer` | `message` | `citations` | `choices` |
 |---|---|---|---|---|
-| `ANSWERED` | 답 | null | 1개 이상 | 빈 목록 |
+| `ANSWERED` | 답. `sourceOnly`면 고정된 안내 문장 | null | 1개 이상 | 빈 목록 |
 | `NO_EVIDENCE` | null | 발행된 규정에서 답을 찾지 못했습니다. 담당 부서에 문의해주세요. | 빈 목록 | 빈 목록 |
 | `CONFLICT` | null | 규정의 내용이 서로 달라 답을 정할 수 없습니다. 아래 근거를 확인하고 담당 부서에 문의해주세요. | 2개 이상 | 빈 목록 |
 | `NEEDS_CLARIFICATION` | null | 어느 항목을 물으셨나요? 하나를 골라주세요. | 빈 목록 | 2~4개 |
+| `NEEDS_CONFIRMATION` | null | 질문하신 용어와 문서의 용어가 다릅니다. 문서에 있는 내용은 '당직 수당'입니다. 이 내용을 볼까요? | 빈 목록 | 1~4개 |
+
+`NEEDS_CONFIRMATION`의 작은따옴표 안에는 문서의 용어가 들어간다. 여러 개면 쉼표로 잇는다. `sourceOnly` 요청의 `answer`는 "질문에 대한 답이 아니라 문서의 '당직 수당' 원문입니다. 질문하신 내용에 해당하는지 확인해주세요."이며 작은따옴표 안에는 청크 제목이 들어간다.
 
 | 출처 필드 | 내용 |
 |---|---|
 | `clauseNo`, `effectiveFrom` | 없으면 null |
-| `quotes` | 근거 문장. 모델이 쓴 글이 아니라 청크 원문에서 잘라 낸 글이다 |
+| `quotes` | 근거 문장. 모델이 쓴 글이 아니라 청크 원문에서 잘라 낸 글이다. `sourceOnly`면 PDF 청크는 본문 전체 하나, 직접 작성한 청크는 빈 목록이다 |
 | `files` | PDF에서 만든 청크의 파일과 쪽. 화면은 `pageStart`쪽을 연다. 직접 작성한 청크는 빈 목록 |
 | `content` | 직접 작성한 청크의 본문 전체. PDF에서 만든 청크는 null |
 
-`choices`의 항목은 `{ "postId": 3, "chunkId": 25, "label": "휴가규정 > 연차휴가 · 제25조 · 12쪽" }`다. `label`은 서버가 만든다([질문 응답](../ai/rag/01-query.md)). 고르면 `postId`와 `chunkId`를 `selected`에 넣어 원래 질문과 함께 보낸다.
+`choices`의 항목은 `{ "postId": 3, "chunkId": 25, "label": "휴가규정 > 연차휴가 · 제25조 · 12쪽", "sourceOnly": false }`다. `label`은 서버가 만든다([질문 응답](../ai/rag/01-query.md)). 고르면 `postId`, `chunkId`, `sourceOnly`를 `selected`에 넣어 원래 질문과 함께 보낸다. `sourceOnly`는 `NEEDS_CONFIRMATION`에서만 true다.
 
 - `answer`는 일반 텍스트다. `[S1]` 같은 출처 표시를 넣지 않고 출처는 `citations`로 보인다.
 - `requestId`는 서버가 만들며 로그에서 요청을 찾는 데만 쓴다. 질문, 답변, 근거는 로그와 DB에 남기지 않는다.
@@ -217,7 +220,7 @@ SSE `result` 이벤트의 `data`다. `{ "data": ... }`로 감싸지 않는다. �
 | 500 | `INTERNAL_ERROR` | 기존 문구 | 그 밖의 오류 |
 
 - 스트림을 열기 전에 확인한 오류(입력값, 고른 청크의 활성 여부, 대기열이 참)는 위 HTTP 상태와 `FailResponse`로 응답한다. 스트림을 연 뒤에는 HTTP 상태를 바꿀 수 없으므로 `error` 이벤트에 같은 `FailResponse`를 담는다. 화면은 두 경우를 `code`로 똑같이 처리한다.
-- 유보, 상충, 되묻기는 오류가 아니다.
+- 유보, 상충, 되묻기, 확인은 오류가 아니다.
 
 ## 5. SSE
 

@@ -51,7 +51,7 @@ public enum PostExceptionCode implements ExceptionCode {
 | 외부 시스템 제한 시간 초과 | 504 |
 | 서버 오류 | 500 |
 
-근거 없음(`NO_EVIDENCE`), 상충(`CONFLICT`), 되묻기(`NEEDS_CLARIFICATION`)는 오류가 아니라 답변 본문의 `status` 값이다.
+근거 없음(`NO_EVIDENCE`), 상충(`CONFLICT`), 되묻기(`NEEDS_CLARIFICATION`), 확인(`NEEDS_CONFIRMATION`)은 오류가 아니라 답변 본문의 `status` 값이다.
 
 ## 4. 처리
 1. `GlobalExceptionHandler` 한 곳에서 `FailResponse`로 바꾼다. Controller에 try-catch를 두지 않는다.

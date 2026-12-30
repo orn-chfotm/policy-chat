@@ -10,12 +10,13 @@
 |---|---|---|
 | nginx | 443 (사내망 공개) | TLS 인증서, 외부 진입점 |
 | policy-chat-admin-frontend | 3000 | 관리자 Next.js(Node). 기술서의 정적 빌드 대신 Node 컨테이너가 필요하다 |
-| policy-chat-user-frontend | 미정 | 테스트용 채팅 정적 파일. 별도 사이트로 배포 |
 | policy-chat-backend | 8080 | 원본 파일 볼륨, 설정·메트릭. 업무/AI 단일 프로젝트라 기술서의 8081(ai-orchestrator)은 쓰지 않는다 |
 | postgres | 5432 | pgdata, 외부 백업 |
 | elasticsearch | 9200 | esdata, 외부 백업 |
 | ollama-embedding / ollama-llm | 11434 / 11434 | 각각 독립 모델 볼륨. Docker DNS 이름으로 구분 |
 | prometheus / grafana OSS | 9090 / 3000 | 메트릭 / 대시보드(관리망 제한) |
+
+사용자 채팅 화면(policy-chat-user-frontend)은 컨테이너로 만들지 않고 정적 파일로 배포한다(D-39).
 
 ES·PostgreSQL·Ollama 포트는 사내 사용자에게 publish하지 않는다.
 
@@ -43,13 +44,13 @@ services:
 
 ## 3. 로컬 환경
 
-하나의 Compose 프로젝트에서 목적별 컨테이너로 나눠 실행한다. Ollama만 개발 PC에 설치된 것을 쓴다.
+하나의 Compose 프로젝트에서 목적별 컨테이너로 나눠 실행한다. Ollama와 채팅 화면은 개발 PC에서 실행한다.
 
 | 대상 | 실행 |
 |---|---|
 | policy-chat-backend | 컨테이너 |
 | policy-chat-admin-frontend (관리자) | 컨테이너 |
-| policy-chat-user-frontend (테스트용 채팅) | 컨테이너 |
+| policy-chat-user-frontend (테스트용 채팅) | 개발 PC. Vite |
 | PostgreSQL | 컨테이너, 데이터 볼륨 분리 |
 | Elasticsearch | 컨테이너, Nori 플러그인 설치, 데이터 볼륨 분리 |
 | Ollama | 개발 PC. `qwen3.5:4b`(답변), `bge-m3`(임베딩) |
@@ -62,9 +63,9 @@ services:
   | 로컬 Compose | `docker-compose.yml`이 `http://host.docker.internal:11434`를 넣는다. 컨테이너 안의 `localhost`는 개발 PC가 아니다 |
   | 운영 | 기본값 없음. `http://ollama-embedding:11434`를 넣는다 |
 
-- 채팅 사이트의 주소는 환경 변수 `CHAT_ALLOWED_ORIGINS`(쉼표로 구분)로 넣는다. 로컬 프로파일의 기본값은 `http://localhost:5173`(Vite), 운영은 기본값이 없다. 비어 있으면 모두 거절한다.
+- 채팅 사이트의 주소는 환경 변수 `CHAT_ALLOWED_ORIGINS`(쉼표로 구분)로 넣는다. 공통 모듈을 넣은 사이트가 backend와 주소가 다르면 그 주소도 더한다. 로컬 프로파일의 기본값은 `http://localhost:5173`(Vite), 운영은 기본값이 없다. 비어 있으면 모두 거절한다.
 - 포트는 `127.0.0.1`에만 연다. ES도 Basic 라이선스로 실행한다.
-- 루트의 `docker-compose.yml`에 backend, 관리자 화면, PostgreSQL, Elasticsearch가 있다. 채팅 화면은 프로젝트를 만들 때 추가한다.
+- 루트의 `docker-compose.yml`에 backend, 관리자 화면, PostgreSQL, Elasticsearch가 있다. 채팅 화면은 넣지 않는다.
 - 관리자 화면이 `/api`를 넘길 backend 주소(`BE_INTERNAL_URL`)는 이미지를 빌드할 때 정해진다. 바꾸면 다시 빌드한다.
 - 올린 PDF 원본은 `post-files` 볼륨(`/data/files`)에 둔다.
 - ES 인증은 로컬에서만 끈다.

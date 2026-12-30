@@ -58,7 +58,7 @@ GPU 48GB 1장이 모든 동시 질문을 보장하지는 않는다. 2장이면 �
 
 운영 정책:
 
-- 사용자당 활성 요청 1개, bounded queue, timeout/cancel, 대기 표시.
+- 사용자당 활성 요청 1개(화면에서만 막는다, D-34), bounded queue, timeout/cancel, 대기 표시.
 - `NUM_PARALLEL` 4/8/16, context 4K/8K, 9B/35B를 비교한다. 300명을 그대로 parallel로 설정하지 않는다.
 - 답변과 색인의 동시 부하를 시험한다. `ollama ps`로 CPU offload/VRAM을 확인한다.
 - 목표에 미달하면 context/출력 길이, 9B 품질, `NUM_PARALLEL`, GPU replica, 추론 엔진(vLLM)을 실측 비교한다.

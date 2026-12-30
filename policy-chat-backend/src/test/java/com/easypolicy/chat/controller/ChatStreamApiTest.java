@@ -190,7 +190,13 @@ class ChatStreamApiTest extends ApiTest {
         assertThat(rejected.status()).isEqualTo(409);
         assertThat(rejected.body()).contains("\"code\":\"CHAT_SELECTION_EXPIRED\"");
         verify(answerService).requireSelectable(
-                new ChatQueryRequest("고른 질문", new ChatQueryRequest.Selected(3L, 25L)));
+                new ChatQueryRequest("고른 질문", new ChatQueryRequest.Selected(3L, 25L, false)));
+
+        open("""
+                {"question":"확인 질문","selected":{"postId":3,"chunkId":25,"sourceOnly":true}}""");
+
+        verify(answerService).requireSelectable(
+                new ChatQueryRequest("확인 질문", new ChatQueryRequest.Selected(3L, 25L, true)));
     }
 
     @ParameterizedTest

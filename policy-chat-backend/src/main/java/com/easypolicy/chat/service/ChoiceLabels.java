@@ -39,7 +39,7 @@ final class ChoiceLabels {
             if (labelCounts.get(label) > 1) {
                 label = label + " (" + seen.merge(label, 1, Integer::sum) + ")";
             }
-            choices.add(new ChatAnswerResponse.Choice(chunks.get(i).postId(), chunks.get(i).chunkId(), label));
+            choices.add(new ChatAnswerResponse.Choice(chunks.get(i).postId(), chunks.get(i).chunkId(), label, false));
         }
         return choices;
     }

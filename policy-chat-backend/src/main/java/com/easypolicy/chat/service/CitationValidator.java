@@ -83,7 +83,7 @@ public class CitationValidator {
             case NEEDS_CLARIFICATION -> clarificationAllowed
                     ? clarification(output.candidates(), sources)
                     : NO_EVIDENCE;
-            case NO_EVIDENCE -> NO_EVIDENCE;
+            case NO_EVIDENCE, NEEDS_CONFIRMATION -> NO_EVIDENCE; // 확인은 서버만 정한다
         };
     }
 

@@ -281,7 +281,7 @@ class NoGuessLiveTest extends ApiTest {
             Long chunkId = jdbc.queryForObject(
                     "select chunk_id from post_chunks where post_id = ? and title = ? and content = ?", Long.class,
                     postId, chunk.title(), chunk.content());
-            idByKey.put(chunk.key(), new ChatQueryRequest.Selected(postId, chunkId));
+            idByKey.put(chunk.key(), new ChatQueryRequest.Selected(postId, chunkId, false));
             keyById.put(postId + ":" + chunkId, chunk.key());
         }
     }

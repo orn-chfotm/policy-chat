@@ -58,6 +58,14 @@ class PromptBuilderTest {
     }
 
     @Test
+    void 지침은_대상을_적게_하고_용어가_같은_제도인지_모델이_정하지_않게_한다() {
+        String system = build(doc(1, "본문")).system();
+
+        assertThat(system).containsSubsequence("questionTarget", "evidenceTarget");
+        assertThat(system).doesNotContain("같은 제도·항목이 확실할 때만 답한다", "NEEDS_CONFIRMATION");
+    }
+
+    @Test
     void 근거_순서대로_ID를_붙이고_있는_값을_모두_담는다() {
         ChunkDocument full = new ChunkDocument(1L, 1L, 1L, null, "CONTENT", List.of("생활 안내", "시설"), "보관함",
                 "첫째 본문", "게시판 > 생활 안내 > 시설", "제4조", List.of(), List.of(), List.of(),
@@ -108,13 +116,15 @@ class PromptBuilderTest {
 
         assertThat(JsonMapper.builder().build().writeValueAsString(prompt.schema())).isEqualTo("""
                 {"type":"object","properties":{\
-                "result":{"type":"string","enum":["ANSWERED","NO_EVIDENCE","CONFLICT","NEEDS_CLARIFICATION"]},\
+                "questionTarget":{"type":"array","items":{"type":"string"}},\
                 "evidence":{"type":"array","items":{"type":"object",\
                 "properties":{"sourceId":{"type":"string"},"quote":{"type":"string"}},\
                 "required":["sourceId","quote"]}},\
+                "evidenceTarget":{"type":"array","items":{"type":"string"}},\
+                "result":{"type":"string","enum":["ANSWERED","NO_EVIDENCE","CONFLICT","NEEDS_CLARIFICATION"]},\
                 "candidates":{"type":"array","items":{"type":"string"}},\
                 "answer":{"type":"string"}},\
-                "required":["result","evidence","candidates","answer"]}""");
+                "required":["questionTarget","evidence","evidenceTarget","result","candidates","answer"]}""");
         prompt.schema().values().forEach(PromptBuilderTest::assertOrderedMaps);
     }
 

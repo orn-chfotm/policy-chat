@@ -397,6 +397,35 @@ class RetrievalServiceTest {
     }
 
     @Test
+    void 원문_조회는_오늘_날짜로_청크_하나만_찾는다() {
+        ChunkDocument selected = chunk(1, 10).relations(20).build();
+        found(selected);
+
+        assertThat(service().findSelectedChunk(1L, 10L)).contains(selected);
+
+        ArgumentCaptor<SearchScope> scope = ArgumentCaptor.captor();
+        verify(searchPort).findChunk(scope.capture(), eq(1L), eq(10L));
+        assertThat(scope.getValue()).isEqualTo(new SearchScope(List.of(1L), LocalDate.of(2026, 6, 15)));
+        verify(searchPort, never()).findRelated(any(), anyList());
+        verify(searchPort, never()).searchHybrid(any(), any(), any(), any());
+        verifyNoInteractions(embeddingPort);
+    }
+
+    @Test
+    void 원문_조회는_활성_글이_아니면_ES를_부르지_않는다() {
+        assertThat(service().findSelectedChunk(3L, 10L)).isEmpty();
+
+        verifyNoInteractions(searchPort, embeddingPort);
+    }
+
+    @Test
+    void 원문_조회에서_청크가_없거나_시행일_밖이면_빈_값이다() {
+        when(searchPort.findChunk(any(), any(), any())).thenReturn(Optional.empty());
+
+        assertThat(service().findSelectedChunk(1L, 10L)).isEmpty();
+    }
+
+    @Test
     void 재확인할_청크가_없으면_true다() {
         assertThat(service().isStillValid(List.of())).isTrue();
 

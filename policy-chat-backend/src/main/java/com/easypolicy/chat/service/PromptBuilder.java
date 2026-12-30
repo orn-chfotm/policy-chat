@@ -108,7 +108,10 @@ public class PromptBuilder {
                 "type", "object",
                 "properties", ordered(
                         "result", ordered("type", "string",
-                                "enum", Arrays.stream(AnswerStatus.values()).map(Enum::name).toList()),
+                                "enum", Arrays.stream(AnswerStatus.values())
+                                        .filter(status -> status != AnswerStatus.NEEDS_CONFIRMATION)
+                                        .map(Enum::name)
+                                        .toList()),
                         "evidence", ordered("type", "array", "items", evidence),
                         "candidates", ordered("type", "array", "items", string),
                         "answer", string),

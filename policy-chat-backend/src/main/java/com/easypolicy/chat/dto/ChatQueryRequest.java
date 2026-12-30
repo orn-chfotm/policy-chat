@@ -14,7 +14,7 @@ public record ChatQueryRequest(
         @Size(max = 500, message = "질문은 {max}자까지 입력할 수 있습니다.")
         String question,
 
-        @Schema(description = "되묻기에서 고른 청크. 처음 묻는 질문에는 넣지 않는다")
+        @Schema(description = "되묻기나 확인에서 고른 청크. 처음 묻는 질문에는 넣지 않는다")
         @Valid
         Selected selected) {
 
@@ -22,7 +22,7 @@ public record ChatQueryRequest(
         question = question == null ? null : question.strip(); // 공백을 뺀 값으로 검사한다
     }
 
-    /** 되묻기에서 고른 청크. */
+    /** 되묻기나 확인에서 고른 청크. */
     public record Selected(
             @Schema(description = "게시글 id", example = "3")
             @NotNull(message = "게시글 id가 필요합니다.")
@@ -32,6 +32,13 @@ public record ChatQueryRequest(
             @Schema(description = "청크 id", example = "25")
             @NotNull(message = "청크 id가 필요합니다.")
             @Positive(message = "청크 id가 올바르지 않습니다.")
-            Long chunkId) {
+            Long chunkId,
+
+            @Schema(description = "고른 선택지의 값. 없으면 false. true면 모델 없이 원문을 보인다", example = "false")
+            Boolean sourceOnly) {
+
+        public Selected {
+            sourceOnly = sourceOnly != null && sourceOnly;
+        }
     }
 }

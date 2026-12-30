@@ -18,17 +18,27 @@ public record ChatAnswerResponse(
         @Schema(description = "상태별 안내 문장. ANSWERED면 null") String message,
         @Schema(description = "출처. ANSWERED는 1개 이상, CONFLICT는 2개 이상, 그 밖에는 빈 목록")
         List<Citation> citations,
-        @Schema(description = "되묻기 선택지. NEEDS_CLARIFICATION이면 2~4개, 그 밖에는 빈 목록") List<Choice> choices) {
+        @Schema(description = "선택지. NEEDS_CLARIFICATION이면 2~4개, NEEDS_CONFIRMATION이면 1~4개, 그 밖에는 빈 목록")
+        List<Choice> choices) {
+
+    private static final String CONFIRMATION_HEAD = "질문하신 용어와 문서의 용어가 다릅니다. 문서에 있는 내용은 '";
+    private static final String CONFIRMATION_TAIL = "'입니다. 이 내용을 볼까요?";
 
     public ChatAnswerResponse {
         citations = List.copyOf(citations);
         choices = List.copyOf(choices);
-        boolean valid = Objects.equals(message, status.message()) && switch (status) {
+        boolean messageValid = status == AnswerStatus.NEEDS_CONFIRMATION
+                ? message != null && message.startsWith(CONFIRMATION_HEAD) && message.endsWith(CONFIRMATION_TAIL)
+                        && message.length() > CONFIRMATION_HEAD.length() + CONFIRMATION_TAIL.length()
+                : Objects.equals(message, status.message());
+        boolean valid = messageValid && switch (status) {
             case ANSWERED -> answer != null && !answer.isBlank() && !citations.isEmpty() && choices.isEmpty();
             case NO_EVIDENCE -> answer == null && citations.isEmpty() && choices.isEmpty();
             case CONFLICT -> answer == null && citations.size() >= 2 && choices.isEmpty();
-            case NEEDS_CLARIFICATION ->
-                    answer == null && citations.isEmpty() && choices.size() >= 2 && choices.size() <= 4;
+            case NEEDS_CLARIFICATION -> answer == null && citations.isEmpty() && choices.size() >= 2
+                    && choices.size() <= 4 && choices.stream().noneMatch(Choice::sourceOnly);
+            case NEEDS_CONFIRMATION -> answer == null && citations.isEmpty() && !choices.isEmpty()
+                    && choices.size() <= 4 && choices.stream().allMatch(Choice::sourceOnly);
         };
         if (!valid) {
             // 답과 근거는 로그에 남기지 않으므로 message에 값을 넣지 않는다
@@ -38,6 +48,13 @@ public record ChatAnswerResponse(
 
     public static ChatAnswerResponse answered(String requestId, String answer, List<Citation> citations) {
         return new ChatAnswerResponse(requestId, AnswerStatus.ANSWERED, answer, null, citations, List.of());
+    }
+
+    /** 확인을 고른 요청의 응답. 모델의 답 대신 고정 문장과 문서 원문 하나를 담는다. */
+    public static ChatAnswerResponse original(String requestId, Citation citation) {
+        return answered(requestId,
+                "질문에 대한 답이 아니라 문서의 '" + citation.title() + "' 원문입니다. 질문하신 내용에 해당하는지 확인해주세요.",
+                List.of(citation));
     }
 
     public static ChatAnswerResponse noEvidence(String requestId) {
@@ -53,6 +70,14 @@ public record ChatAnswerResponse(
     public static ChatAnswerResponse needsClarification(String requestId, List<Choice> choices) {
         return new ChatAnswerResponse(requestId, AnswerStatus.NEEDS_CLARIFICATION, null,
                 AnswerStatus.NEEDS_CLARIFICATION.message(), List.of(), choices);
+    }
+
+    /**
+     * @param terms 문서의 용어. 하나 이상
+     */
+    public static ChatAnswerResponse needsConfirmation(String requestId, List<String> terms, List<Choice> choices) {
+        return new ChatAnswerResponse(requestId, AnswerStatus.NEEDS_CONFIRMATION, null,
+                CONFIRMATION_HEAD + String.join(", ", terms) + CONFIRMATION_TAIL, List.of(), choices);
     }
 
     /** 답변의 출처 하나. */
@@ -83,10 +108,12 @@ public record ChatAnswerResponse(
             @Schema(description = "끝 쪽", example = "13") Integer pageEnd) {
     }
 
-    /** 되묻기 선택지. 고르면 {@code postId}와 {@code chunkId}를 요청의 {@code selected}에 넣는다. */
+    /** 되묻기나 확인의 선택지. 고르면 {@code postId}, {@code chunkId}, {@code sourceOnly}를 요청의 {@code selected}에 넣는다. */
     public record Choice(
             @Schema(description = "게시글 id", example = "3") Long postId,
             @Schema(description = "청크 id", example = "25") Long chunkId,
-            @Schema(description = "서버가 만든 이름", example = "휴가규정 > 연차휴가 · 제25조 · 12쪽") String label) {
+            @Schema(description = "서버가 만든 이름", example = "휴가규정 > 연차휴가 · 제25조 · 12쪽") String label,
+            @Schema(description = "고르면 모델 없이 원문을 보인다. 확인의 선택지만 true", example = "false")
+            boolean sourceOnly) {
     }
 }

@@ -83,12 +83,21 @@ public class RetrievalService {
     }
 
     /**
+     * 고른 청크 하나. 임베딩, 하이브리드 검색, 관련 청크 조회를 하지 않는다. 조건은 {@link #retrieveSelected}와 같다.
+     *
+     * @throws com.easypolicy.search.port.SearchException 조회에 실패했을 때
+     */
+    public Optional<ChunkDocument> findSelectedChunk(Long postId, Long chunkId) {
+        return findSelected(new SearchScope(List.of(postId), today()), postId, chunkId);
+    }
+
+    /**
      * {@link #retrieveSelected}가 값을 돌려줄 청크인지 확인한다. 관련 청크는 찾지 않는다.
      *
      * @throws com.easypolicy.search.port.SearchException 조회에 실패했을 때
      */
     public boolean isSelectable(Long postId, Long chunkId) {
-        return findSelected(new SearchScope(List.of(postId), today()), postId, chunkId).isPresent();
+        return findSelectedChunk(postId, chunkId).isPresent();
     }
 
     /**

@@ -71,7 +71,7 @@ class ChatAnswerResponseTest {
     @ParameterizedTest
     @ValueSource(ints = {2, 4})
     void 되묻기(int count) {
-        var choice = new Choice(3L, 25L, "휴가규정 > 연차휴가 · 제25조 · 12쪽");
+        var choice = new Choice(3L, 25L, "휴가규정 > 연차휴가 · 제25조 · 12쪽", false);
 
         var response = ChatAnswerResponse.needsClarification("r", Collections.nCopies(count, choice));
 
@@ -80,6 +80,48 @@ class ChatAnswerResponseTest {
         assertThat(response.message()).isEqualTo("어느 항목을 물으셨나요? 하나를 골라주세요.");
         assertThat(response.citations()).isEmpty();
         assertThat(response.choices()).hasSize(count);
+    }
+
+    @Test
+    void 확인은_문서의_용어를_넣은_문장과_선택지다() {
+        var response = ChatAnswerResponse.needsConfirmation("r", List.of("당직 수당"),
+                List.of(new Choice(3L, 25L, "당직 수당", true)));
+
+        assertJson(response, """
+                {"requestId":"r","status":"NEEDS_CONFIRMATION","answer":null,
+                 "message":"질문하신 용어와 문서의 용어가 다릅니다. 문서에 있는 내용은 '당직 수당'입니다. 이 내용을 볼까요?",
+                 "citations":[],"choices":[{"postId":3,"chunkId":25,"label":"당직 수당","sourceOnly":true}]}""");
+    }
+
+    @Test
+    void 원문_안내는_제목을_넣은_고정_문장의_답변이다() {
+        var response = ChatAnswerResponse.original("r", CITATION);
+
+        assertThat(response.status()).isEqualTo(AnswerStatus.ANSWERED);
+        assertThat(response.answer())
+                .isEqualTo("질문에 대한 답이 아니라 문서의 '연차휴가' 원문입니다. 질문하신 내용에 해당하는지 확인해주세요.");
+        assertThat(response.message()).isNull();
+        assertThat(response.citations()).containsExactly(CITATION);
+    }
+
+    @Test
+    void 확인과_되묻기의_선택지는_개수와_sourceOnly가_맞아야_한다() {
+        var confirm = new Choice(3L, 25L, "이름", true);
+        var clarify = new Choice(3L, 25L, "이름", false);
+        List<String> terms = List.of("당직 수당");
+
+        assertThat(ChatAnswerResponse.needsConfirmation("r", terms, Collections.nCopies(4, confirm)).choices())
+                .hasSize(4);
+        assertThatThrownBy(() -> ChatAnswerResponse.needsConfirmation("r", terms, List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ChatAnswerResponse.needsConfirmation("r", terms, Collections.nCopies(5, confirm)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ChatAnswerResponse.needsConfirmation("r", terms, List.of(clarify)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ChatAnswerResponse.needsConfirmation("r", List.of(), List.of(confirm)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ChatAnswerResponse.needsClarification("r", List.of(clarify, confirm)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @ParameterizedTest
@@ -92,7 +134,7 @@ class ChatAnswerResponseTest {
 
     @Test
     void 출처와_선택지의_개수가_계약을_벗어나면_만들_수_없다() {
-        var choice = new Choice(3L, 25L, "이름");
+        var choice = new Choice(3L, 25L, "이름", false);
 
         assertThatThrownBy(() -> ChatAnswerResponse.answered("r", "답", List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -114,7 +156,7 @@ class ChatAnswerResponseTest {
                 AnswerStatus.NO_EVIDENCE.message(), List.of(CITATION), List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ChatAnswerResponse("r", AnswerStatus.ANSWERED, "답", null, List.of(CITATION),
-                List.of(new Choice(3L, 25L, "이름")))).isInstanceOf(IllegalArgumentException.class);
+                List.of(new Choice(3L, 25L, "이름", false)))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

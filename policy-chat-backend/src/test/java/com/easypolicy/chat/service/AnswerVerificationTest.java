@@ -35,10 +35,35 @@ class AnswerVerificationTest extends AnswerTestSupport {
         verifyModelCalledOnce();
     }
 
+    private static final String VALID_EVIDENCE = "[{\"sourceId\":\"S1\",\"quote\":\"" + CONTENT + "\"}]";
+    private static final String VALID = "{\"questionTarget\":[\"보관함\"],\"evidence\":" + VALID_EVIDENCE
+            + ",\"evidenceTarget\":[\"보관함\"],\"result\":\"ANSWERED\",\"candidates\":[],\"answer\":\"신청\"}";
+
+    // 아래 형식 위반 사례의 바탕이 그 자체로는 통과해야 사례가 뜻을 가진다
+    @Test
+    void 형식에_맞는_출력은_답한다() {
+        retrieved(doc(1));
+        modelReturns(VALID);
+
+        assertThat(ask().status()).isEqualTo(AnswerStatus.ANSWERED);
+    }
+
     static Stream<String> malformed() {
-        String evidence = "[{\"sourceId\":\"S1\",\"quote\":\"" + CONTENT + "\"}]";
-        String valid = "{\"result\":\"ANSWERED\",\"evidence\":" + evidence + ",\"candidates\":[],\"answer\":\"신청\"}";
+        String evidence = VALID_EVIDENCE;
+        String valid = VALID;
+        String question = "\"questionTarget\":[\"보관함\"]";
+        String target = "\"evidenceTarget\":[\"보관함\"]";
         return Stream.of(
+                valid.replace(question + ",", ""),
+                valid.replace("," + target, ""),
+                valid.replace(question, "\"questionTarget\":null"),
+                valid.replace(question, "\"questionTarget\":\"보관함\""),
+                valid.replace(question, "\"questionTarget\":[1]"),
+                valid.replace(question, "\"questionTarget\":[\"보관함\",null]"),
+                valid.replace(target, "\"evidenceTarget\":{}"),
+                valid.replace(target, "\"evidenceTarget\":[[\"보관함\"]]"),
+                valid.replace("\"answer\":\"신청\"}", "\"answer\":\"신청\",\"note\":\"\"}"),
+                valid.replace("\"ANSWERED\"", "\"NEEDS_CONFIRMATION\""),
                 "",
                 "null",
                 "[]",

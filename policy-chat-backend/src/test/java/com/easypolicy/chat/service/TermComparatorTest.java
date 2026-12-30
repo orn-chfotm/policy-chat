@@ -193,6 +193,79 @@ class TermComparatorTest {
         assertThat(result.outcome()).isEqualTo(Outcome.SAME);
     }
 
+    // ---- 한 글자 제외 낱말에 다른 조사가 붙은 모양의 명사는 이름 낱말이다 ----
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "안과 | 사내 검진에서 안과 진료비는 얼마인가요?   | 진료비 | 사내 검진에서 진료비는 30,000원까지 지원한다.",
+            "전과 | 직원의 전과 기록은 누가 보관하나요?       | 기록   | 직원의 기록은 총무팀이 보관한다.",
+            "수도 | 기숙사의 수도 요금은 얼마인가요?          | 요금   | 기숙사의 요금은 20,000원이다.",
+            "시도 | 신규 사업의 시도 횟수는 몇 번인가요?      | 횟수   | 신규 사업의 횟수는 2회다.",
+            "수가 | 진찰 수가 기준은 어디에서 확인하나요?     | 기준   | 진찰 기준은 총무팀에서 확인한다.",
+            "수의 | 비품은 수의 계약으로 살 수 있나요?        | 비품   | 비품은 계약으로 산다."
+    })
+    void 한_글자_제외_낱말과_겹쳐_보이는_명사가_근거에_없으면_확인한다(String word, String question, String target,
+            String content) {
+        assertConfirmsOnlyBecauseOf(word, question, target, content);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "안에   | 창고 안에 화분을 둘 수 있나요?          | 화분 | 창고에 화분을 둔다.",
+            "안에서 | 창고 안에서 화분은 누가 옮기나요?        | 화분 | 창고 화분은 총무팀이 옮긴다.",
+            "전까지 | 반납 전까지 열쇠는 어디에 두나요?        | 열쇠 | 반납 열쇠는 총무팀에 둔다.",
+            "전에는 | 퇴실 전에는 열쇠를 누가 보관하나요?      | 열쇠 | 퇴실 열쇠는 총무팀이 보관한다.",
+            "후에   | 퇴실 후에 열쇠는 어디에 두나요?          | 열쇠 | 퇴실 열쇠는 총무팀에 둔다.",
+            "후부터 | 퇴실 후부터 열쇠는 누가 보관하나요?      | 열쇠 | 퇴실 열쇠는 총무팀이 보관한다.",
+            "달마다 | 사물함 점검은 달마다 누가 하나요?        | 점검 | 사물함 점검은 총무팀이 한다.",
+            "때는   | 퇴실 때는 열쇠를 어디에 두나요?          | 열쇠 | 퇴실 열쇠는 총무팀에 둔다.",
+            "때의   | 퇴실 때의 열쇠는 어디에 두나요?          | 열쇠 | 퇴실 열쇠는 총무팀에 둔다.",
+            "것은   | 창고의 것은 누가 치우나요?              | 창고 | 창고는 총무팀이 치운다.",
+            "것도   | 창고의 것도 누가 치우나요?              | 창고 | 창고는 총무팀이 치운다."
+    })
+    void 한_글자_제외_낱말이_시간과_장소_조사로_쓰이면_확인하지_않는다(String word, String question, String target,
+            String content) {
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    // ---- 무엇의 값인지를 묻는 일반 낱말과 동사 활용 ----
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "금액은   | 경조금의 금액은 얼마인가요?            | 경조금 | 경조금은 50,000원이다.",
+            "날짜는   | 급여의 날짜는 언제인가요?              | 급여   | 급여는 25일에 지급한다.",
+            "기간은   | 수습의 기간은 얼마나 되나요?           | 수습   | 수습은 3개월이다.",
+            "기한은   | 정산의 기한은 며칠인가요?              | 정산   | 정산은 5일 안에 한다.",
+            "지급하는 | 회사가 지급하는 식대는 얼마인가요?      | 식대   | 회사의 식대는 8,000원이다.",
+            "적용되는 | 출장에 적용되는 숙박비는 얼마인가요?    | 숙박비 | 출장 숙박비는 60,000원이다.",
+            "지원받는 | 신입이 지원받는 교재는 무엇인가요?      | 교재   | 신입 교재는 총무팀이 준다."
+    })
+    void 값을_묻는_일반_낱말과_동사_활용_때문에_확인하지_않는다(String word, String question, String target,
+            String content) {
+        // 그 낱말을 뺀 질문은 답한다. 결과를 가르는 것은 그 낱말뿐이다
+        assertThat(compare(question.replace(word + " ", ""), List.of(target), List.of(target),
+                doc(1, "안내", content)).outcome()).isEqualTo(Outcome.SAME);
+
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "상한은   | 숙박비의 상한은 얼마인가요?           | 숙박비 | 숙박비는 60,000원이다.",
+            "비용은   | 교육의 비용은 누가 내나요?            | 교육   | 교육은 총무팀이 연다.",
+            "밖에서   | 근무지 밖에서 식대는 지급되나요?       | 식대   | 근무지 식대는 지급한다.",
+            "서면으로 | 휴가의 신청은 서면으로 해야 하나요?    | 신청   | 휴가의 신청은 총무팀에 한다.",
+            "차       | 회의의 차 준비는 누가 하나요?         | 준비   | 회의 준비는 총무팀이 한다."
+    })
+    void 실제로_다른_용어일_수_있는_낱말이_근거에_없으면_확인한다(String word, String question, String target,
+            String content) {
+        assertConfirmsOnlyBecauseOf(word, question, target, content);
+    }
+
     // ---- 이름 낱말과 질문의 대상은 청크 하나에 모두 있어야 한다 ----
 
     @Test
@@ -317,6 +390,18 @@ class TermComparatorTest {
                 doc(2, "안내데스크", "9시에 연다."));
 
         assertThat(result.documentTerms()).containsExactly("순찰 수당", "야간 순찰조");
+    }
+
+    // word를 뺀 질문은 답하고, 넣은 질문은 확인한다. 결과를 가르는 것이 word뿐임을 함께 검사한다
+    private static void assertConfirmsOnlyBecauseOf(String word, String question, String target, String content) {
+        ChunkDocument chunk = doc(1, "안내", content);
+        assertThat(compare(question.replace(word + " ", ""), List.of(target), List.of(target), chunk).outcome())
+                .isEqualTo(Outcome.SAME);
+
+        Comparison result = compare(question, List.of(target), List.of(target), chunk);
+
+        assertThat(result.outcome()).isEqualTo(Outcome.DIFFERENT);
+        assertThat(result.documentTerms()).containsExactly(target);
     }
 
     private static Comparison compare(String question, List<String> questionTarget, List<String> evidenceTarget,

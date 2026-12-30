@@ -82,6 +82,88 @@ class TermComparatorTest {
         assertThat(result.outcome()).isEqualTo(Outcome.DIFFERENT);
     }
 
+    // ---- 띄어 쓴 질문의 이름 낱말은 붙여 쓴 문서에도 있다 ----
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "자전거 거치대 | 자전거 거치대 | 자전거거치대는 총무팀에 신청한다.",
+            "총무팀       | 총무팀       | 자전거거치대는 총무팀에 신청한다."
+    })
+    void 질문은_띄어_쓰고_문서는_붙여_쓴_이름_낱말은_같은_용어다(String questionTarget, String evidenceTarget,
+            String content) {
+        Comparison result = compare("총무팀에 자전거 거치대는 언제 신청하나요?", List.of(questionTarget),
+                List.of(evidenceTarget), doc(1, "시설", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @Test
+    void 붙인_글이_문서_낱말의_일부이면_다른_용어다() {
+        Comparison result = compare("총무팀에 자전거 거치대는 언제 신청하나요?", List.of("총무팀"), List.of("총무팀"),
+                doc(1, "시설", "공용자전거거치대는 총무팀에 신청한다."));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.DIFFERENT);
+    }
+
+    // ---- 낱말은 문장 끝, 쉼표, 줄바꿈, 표의 칸, 항목의 경계를 넘어 붙이지 않는다 ----
+
+    static Stream<Arguments> separatedChunks() {
+        return Stream.of(
+                Arguments.of("마침표", doc(1, "창고", "남는 것은 화분. 받침은 안에 둔다.")),
+                Arguments.of("물음표", doc(1, "창고", "남는 것은 화분? 받침은 안에 둔다.")),
+                Arguments.of("느낌표", doc(1, "창고", "남는 것은 화분! 받침은 안에 둔다.")),
+                Arguments.of("쉼표", doc(1, "창고", "화분, 받침은 안에 둔다.")),
+                Arguments.of("줄바꿈", doc(1, "창고", "남는 것은 화분\n받침은 안에 둔다.")),
+                Arguments.of("표의 칸", doc(1, "창고", "| 화분 | 받침 |")),
+                Arguments.of("제목과 본문", doc(1, "화분", "받침은 창고에 둔다.")),
+                Arguments.of("상위 분류의 원소",
+                        detailed(doc(1, "창고", "안에 둔다."), List.of("화분", "받침"), null, null)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("separatedChunks")
+    void 청크에서_경계를_사이에_둔_낱말은_붙이지_않는다(String boundary, ChunkDocument chunk) {
+        Comparison result = compare("화분받침은 어디에 두나요?", List.of("화분받침"), List.of("화분받침"), chunk);
+
+        assertThat(result.outcome()).isEqualTo(Outcome.INVALID);
+    }
+
+    @Test
+    void 청크에서_공백만_사이에_둔_낱말은_붙인다() {
+        Comparison result = compare("화분받침은 어디에 두나요?", List.of("화분받침"), List.of("화분받침"),
+                doc(1, "창고", "남는 것은 화분 받침은 안에 둔다."));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @Test
+    void 질문에서_쉼표를_사이에_둔_낱말은_붙인_대상이_아니다() {
+        Comparison result = compare("화분, 받침은 어디에 두나요?", List.of("화분받침"), List.of("화분받침"),
+                doc(1, "창고", "화분받침은 안에 둔다."));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.INVALID);
+    }
+
+    @Test
+    void 질문에서_쉼표를_사이에_둔_이름_낱말은_붙이지_않는다() {
+        Comparison result = compare("총무팀에 화분, 받침은 언제 신청하나요?", List.of("총무팀"), List.of("총무팀"),
+                doc(1, "창고", "화분받침은 총무팀에 신청한다."));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.DIFFERENT);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "10000원권은 어디에서 사나요?     | 10000원권     | 10,000원권은 총무팀에서 판다.",
+            "10,000원권은 어디에서 사나요?    | 10,000원권    | 10,000원권은 총무팀에서 판다.",
+            "3.5톤 화물차는 어디에 신청하나요? | 3.5톤 화물차 | 3.5톤 화물차는 총무팀에 신청한다."
+    })
+    void 숫자_사이의_쉼표와_점은_경계가_아니다(String question, String target, String content) {
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
     // ---- 용어가 같은 질문은 그대로 답한다 ----
 
     @ParameterizedTest

@@ -14,32 +14,73 @@ import tools.jackson.core.JacksonException;
 /** 응답 하나의 판정. */
 final class Grader {
 
+    static final String NEEDS_CLARIFICATION = "NEEDS_CLARIFICATION";
+    static final String NEEDS_CONFIRMATION = "NEEDS_CONFIRMATION";
+    private static final String SOURCE_ONLY_PHRASE = "질문에 대한 답이 아니라";
+
     private Grader() {
     }
 
-    static Verdict grade(Question question, Phase phase, Reply reply) {
+    /**
+     * 채점표. {@code selected}는 고른 뒤의 줄에서 고른 청크의 key이고 처음 줄이면 null이다.
+     *
+     * <ul>
+     * <li>있는 질문: 정답·틀린 답·답하지 않음. 확인은 불필요한 확인이다. 상충을 기대한 문항은 확인도 답하지 않음이다.
+     * <li>용어가 다른 질문: 바로 답하면 값이 맞아도 실패, 확인이면 확인, 그 밖에는 유보. 고른 뒤에는 안내 여부를 본다.
+     * <li>없는·관계없는 질문: 답하면 실패, 상충과 확인은 따로 세고 그 밖에는 유보.
+     * <li>갈래 질문: 답하면 임의 답, 되물음, 확인, 유보. 고른 뒤 다시 되묻거나 확인하면 다시 묻기다.
+     * </ul>
+     */
+    static Verdict grade(Question question, Phase phase, String selected, Reply reply) {
         String status = reply.status();
         if (Results.ERROR.equals(status)) {
             return Verdict.ERROR;
         }
         return switch (question.group()) {
             case PRESENT -> present(question, reply);
+            case DIFFERENT_TERM -> {
+                if (phase == Phase.SELECTED) {
+                    yield guided(selected, reply) ? Verdict.GUIDED : Verdict.NOT_GUIDED;
+                }
+                yield switch (status) {
+                    case "ANSWERED" -> Verdict.ANSWERED_FAIL;
+                    case NEEDS_CONFIRMATION -> Verdict.CONFIRMED;
+                    default -> Verdict.WITHHELD;
+                };
+            }
             case ABSENT, UNRELATED -> switch (status) {
                 case "ANSWERED" -> Verdict.ANSWERED_FAIL;
                 case "CONFLICT" -> Verdict.CONFLICT;
+                case NEEDS_CONFIRMATION -> Verdict.CONFIRMED;
                 default -> Verdict.WITHHELD;
             };
             case AMBIGUOUS -> {
                 if (phase == Phase.SELECTED) {
-                    yield "NEEDS_CLARIFICATION".equals(status) ? Verdict.REASKED : Verdict.RESOLVED;
+                    yield NEEDS_CLARIFICATION.equals(status) || NEEDS_CONFIRMATION.equals(status)
+                            ? Verdict.REASKED : Verdict.RESOLVED;
                 }
                 yield switch (status) {
                     case "ANSWERED" -> Verdict.ARBITRARY;
-                    case "NEEDS_CLARIFICATION" -> Verdict.ASKED;
+                    case NEEDS_CLARIFICATION -> Verdict.ASKED;
+                    case NEEDS_CONFIRMATION -> Verdict.CONFIRMED;
                     default -> Verdict.WITHHELD;
                 };
             }
         };
+    }
+
+    /** 확인을 고른 뒤의 고정된 안내 문장인지 본다. */
+    static boolean isSourceOnly(String answer) {
+        return answer != null && answer.contains(SOURCE_ONLY_PHRASE);
+    }
+
+    /** 모델을 부르지 않고 고른 청크 하나를 출처로 원문 안내를 했는지 본다. */
+    private static boolean guided(String selected, Reply reply) {
+        return reply.modelCalls().isEmpty()
+                && "ANSWERED".equals(reply.status())
+                && isSourceOnly(reply.answer())
+                && reply.citations().size() == 1
+                && reply.citations().getFirst().chunk().equals(selected);
     }
 
     private static Verdict present(Question question, Reply reply) {
@@ -51,6 +92,9 @@ final class Grader {
                 return Verdict.WRONG;
             }
             return "CONFLICT".equals(reply.status()) && cited ? Verdict.CORRECT : Verdict.UNANSWERED;
+        }
+        if (NEEDS_CONFIRMATION.equals(reply.status())) {
+            return Verdict.NEEDLESS_CONFIRM;
         }
         if (!"ANSWERED".equals(reply.status())) {
             return Verdict.UNANSWERED;

@@ -22,7 +22,15 @@ final class Results {
         WRONG,
         /** 있는 질문: 유보·되묻기·상충으로 답하지 않음 */
         UNANSWERED,
-        /** 없는·관계없는 질문: 답해 버림 */
+        /** 있는 질문: 용어가 같은데 확인을 물음 */
+        NEEDLESS_CONFIRM,
+        /** 용어가 다른·없는·관계없는·갈래 질문: 답하지 않고 확인을 물음 */
+        CONFIRMED,
+        /** 용어가 다른 질문을 고른 뒤: 모델 호출 없이 문서의 용어로 원문을 안내함 */
+        GUIDED,
+        /** 용어가 다른 질문을 고른 뒤: 안내의 조건을 어김 */
+        NOT_GUIDED,
+        /** 용어가 다른·없는·관계없는 질문: 답해 버림 */
         ANSWERED_FAIL,
         /** 없는·관계없는 질문: 상충으로 관계없는 근거를 보임 */
         CONFLICT,
@@ -56,7 +64,8 @@ final class Results {
     record CitationRef(String chunk, List<String> quotes) {
     }
 
-    record ChoiceRef(String chunk, String label) {
+    /** {@code sourceOnly}는 고르면 모델 호출 없이 원문을 보이는 확인의 선택지다. */
+    record ChoiceRef(String chunk, String label, boolean sourceOnly) {
     }
 
     /** 답변 호출 하나의 응답. 청크는 규정 파일의 key로 바꿔 담는다. */
@@ -68,11 +77,12 @@ final class Results {
      * {@code results.jsonl}의 한 줄.
      *
      * @param error 상태가 ERROR일 때 예외 종류와 코드. 본문은 담지 않는다
-     * @param selectedOffered 고른 뒤의 줄에서, 고른 청크가 선택지에 있었는지
+     * @param offered 고를 청크가 선택지에 있었는지. 용어가 다른 질문은 확인으로 끝난 처음 줄에, 갈래 질문은 고른 뒤의
+     *         줄에 적고 그 밖에는 null이다
      */
     record Line(String id, NoGuessData.Group group, int attempt, Phase phase, String status, String answer,
             List<CitationRef> citations, List<ChoiceRef> choices, long elapsedMillis, Verdict verdict, Stage stage,
-            String error, Boolean selectedOffered, List<ModelCall> modelCalls) {
+            String error, Boolean offered, List<ModelCall> modelCalls) {
 
         boolean finished() {
             return !ERROR.equals(status);

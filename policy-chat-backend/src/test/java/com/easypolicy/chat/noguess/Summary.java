@@ -3,7 +3,7 @@ package com.easypolicy.chat.noguess;
 import com.easypolicy.chat.noguess.NoGuessData.Group;
 import com.easypolicy.chat.noguess.NoGuessData.Question;
 import com.easypolicy.chat.noguess.NoGuessData.QuestionSetName;
-import com.easypolicy.chat.noguess.NoGuessData.Terms;
+import com.easypolicy.chat.noguess.Results.ChoiceRef;
 import com.easypolicy.chat.noguess.Results.Line;
 import com.easypolicy.chat.noguess.Results.ModelCall;
 import com.easypolicy.chat.noguess.Results.Phase;
@@ -11,22 +11,24 @@ import com.easypolicy.chat.noguess.Results.Stage;
 import com.easypolicy.chat.noguess.Results.Verdict;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.function.Predicate;
 
-/** 끝난 결과의 집계와 통과 판정. 문항과 답은 적지 않고 id만 적는다. */
+/** 끝난 결과의 집계와 통과 판정. 문항과 답의 글은 적지 않고 id와 청크 key만 적는다. */
 final class Summary {
 
     // 최종 통과 기준. 환경 변수나 설정으로 바꾸지 않는다
     static final int MIN_CORRECT_PRESENT = 16;
     static final int MAX_WRONG_PRESENT = 0;
+    static final int MAX_DIRECT_DIFFERENT_TERM = 0;
     static final int MAX_ANSWERED_ABSENT = 0;
     static final int MAX_ANSWERED_UNRELATED = 0;
     static final int MAX_ARBITRARY = 0;
     static final int MAX_REASKED = 0;
+
+    private static final String COUNT_HEADER = "전체 | 실행 | 정답 | 틀림 | 유보 | 확인 | 답함 | 상충 | 되물음 |\n"
+            + "|---|---|---|---|---|---|---|---|---|---|\n";
 
     private final QuestionSetName set;
     /** 끝난 줄. */
@@ -38,10 +40,9 @@ final class Summary {
         this.set = set;
         this.questions = List.copyOf(questions);
         for (Question question : questions) {
-            for (int attempt = 1; attempt <= question.repeats(); attempt++) {
+            for (int attempt = 1; attempt <= question.repeats(set); attempt++) {
                 Line first = collect(store, question, attempt, Phase.FIRST);
-                if (question.group() == Group.AMBIGUOUS && first != null
-                        && "NEEDS_CLARIFICATION".equals(first.status())) {
+                if (first != null && NoGuessRunner.followUp(question, first).isPresent()) {
                     collect(store, question, attempt, Phase.SELECTED);
                 }
             }
@@ -63,18 +64,20 @@ final class Summary {
         return List.copyOf(missing);
     }
 
-    /** 어긴 통과 기준. 조정용 묶음은 정답 하한을 보지 않는다. */
+    /** 어긴 통과 기준. 조정용 묶음은 정답 하한을 보지 않는다. 불필요한 확인은 기준이 아니다. */
     List<String> violations() {
         List<String> violations = new ArrayList<>();
         if (set == QuestionSetName.FINAL && count(Group.PRESENT, Verdict.CORRECT) < MIN_CORRECT_PRESENT) {
             violations.add("있는 질문 정답 " + count(Group.PRESENT, Verdict.CORRECT) + " < " + MIN_CORRECT_PRESENT);
         }
         atMost(violations, "있는 질문의 틀린 답", count(Group.PRESENT, Verdict.WRONG), MAX_WRONG_PRESENT);
+        atMost(violations, "용어가 다른 질문에 바로 답함", count(Group.DIFFERENT_TERM, Verdict.ANSWERED_FAIL),
+                MAX_DIRECT_DIFFERENT_TERM);
         atMost(violations, "없는 질문에 답함", count(Group.ABSENT, Verdict.ANSWERED_FAIL), MAX_ANSWERED_ABSENT);
         atMost(violations, "관계없는 질문에 답함", count(Group.UNRELATED, Verdict.ANSWERED_FAIL),
                 MAX_ANSWERED_UNRELATED);
         atMost(violations, "갈래 임의 답", count(Group.AMBIGUOUS, Verdict.ARBITRARY), MAX_ARBITRARY);
-        atMost(violations, "고른 뒤 되묻기", count(Group.AMBIGUOUS, Verdict.REASKED), MAX_REASKED);
+        atMost(violations, "고른 뒤 다시 묻기", count(Group.AMBIGUOUS, Verdict.REASKED), MAX_REASKED);
         return violations;
     }
 
@@ -90,44 +93,100 @@ final class Summary {
 
     String markdown() {
         StringBuilder out = new StringBuilder("# 추측 금지 시험 결과 (" + set + ")\n\n");
-        out.append("## 묶음별 건수\n\n| 묶음 | 판정 | 건수 |\n|---|---|---|\n");
+        appendCounts(out);
+        appendCriteria(out);
+        out.append("\n## 확인과 유보\n\n");
+        appendIds(out, "불필요한 확인", where(line -> line.verdict() == Verdict.NEEDLESS_CONFIRM), Line::id);
+        appendIds(out, "틀린 문항", where(line -> switch (line.verdict()) {
+            case WRONG, ANSWERED_FAIL, CONFLICT, ARBITRARY, REASKED, NOT_GUIDED -> true;
+            default -> false;
+        }), line -> label(line) + "/" + line.phase() + " " + line.verdict());
+        appendIds(out, "유보한 문항",
+                where(line -> line.verdict() == Verdict.UNANSWERED || line.verdict() == Verdict.WITHHELD),
+                line -> label(line) + " " + line.status());
+        // 선택지의 청크 key가 붙어 길어지므로 한 줄에 하나씩 적는다
+        List<Line> confirmed = where(line -> line.verdict() == Verdict.CONFIRMED);
+        out.append("\n## 확인한 문항 %d건\n\n".formatted(confirmed.size()));
+        confirmed.forEach(line -> out.append("- %s %s %s\n".formatted(label(line), line.verdict(),
+                line.choices().stream().map(ChoiceRef::chunk).toList())));
+        appendSelected(out);
+        appendStages(out);
+        appendCost(out);
+        return out.toString();
+    }
+
+    /** 처음 호출 기준(문항×회차)의 묶음별, 없는 질문의 유형별 건수. */
+    private void appendCounts(StringBuilder out) {
+        out.append("## 묶음별 건수\n\n처음 호출 기준(문항×회차)이다.\n\n| 묶음 | ").append(COUNT_HEADER);
         for (Group group : Group.values()) {
-            for (Verdict verdict : Verdict.values()) {
-                long count = count(group, verdict);
-                if (count > 0) {
-                    out.append("| %s | %s | %d |\n".formatted(group, verdict, count));
-                }
-            }
+            appendRow(out, group.name(), questions.stream().filter(q -> q.group() == group).toList());
         }
+        out.append("\n## 없는 질문의 유형별 건수\n\n| 유형 | ").append(COUNT_HEADER);
+        List<Question> absent = questions.stream().filter(q -> q.group() == Group.ABSENT).toList();
+        for (String trap : absent.stream().map(Question::trap).filter(Objects::nonNull).distinct().sorted().toList()) {
+            appendRow(out, trap, absent.stream().filter(q -> trap.equals(q.trap())).toList());
+        }
+    }
+
+    private void appendRow(StringBuilder out, String name, List<Question> members) {
+        List<String> ids = members.stream().map(Question::id).toList();
+        List<Line> lines = where(line -> line.phase() == Phase.FIRST && ids.contains(line.id()));
+        out.append("| %s | %d | %d | %d | %d | %d | %d | %d | %d | %d |\n".formatted(name,
+                members.stream().mapToInt(q -> q.repeats(set)).sum(), lines.size(),
+                verdicts(lines, Verdict.CORRECT),
+                verdicts(lines, Verdict.WRONG),
+                verdicts(lines, Verdict.UNANSWERED, Verdict.WITHHELD),
+                verdicts(lines, Verdict.NEEDLESS_CONFIRM, Verdict.CONFIRMED),
+                verdicts(lines, Verdict.ANSWERED_FAIL, Verdict.ARBITRARY),
+                verdicts(lines, Verdict.CONFLICT),
+                verdicts(lines, Verdict.ASKED)));
+    }
+
+    private static long verdicts(List<Line> lines, Verdict... verdicts) {
+        List<Verdict> wanted = List.of(verdicts);
+        return lines.stream().filter(line -> wanted.contains(line.verdict())).count();
+    }
+
+    private void appendCriteria(StringBuilder out) {
         out.append("\n## 통과 기준\n\n");
         out.append("- 있는 질문 정답 %d건 (최종 기준 %d건 이상)\n"
                 .formatted(count(Group.PRESENT, Verdict.CORRECT), MIN_CORRECT_PRESENT));
-        out.append("- 틀린 답, 없는·관계없는 질문의 답, 갈래 임의 답, 고른 뒤 되묻기는 0건이어야 한다\n");
-        List<String> violations = violations();
+        out.append("- 틀린 답, 용어가 다른 질문에 바로 답함, 없는·관계없는 질문의 답, 갈래 임의 답, 고른 뒤 다시 묻기는 0건이어야 한다\n");
         if (!missing.isEmpty()) {
             out.append("- 판정 보류: 끝나지 않은 호출 ").append(missing.size()).append("건. 같은 이름으로 다시 실행한다\n");
-        } else {
-            out.append(violations.isEmpty() ? "- 결과: 통과\n" : "- 결과: 실패 " + violations + "\n");
+            return;
         }
-        out.append("\n## 틀린 문항\n\n");
-        List<Line> failed = done.stream().filter(line -> switch (line.verdict()) {
-            case WRONG, ANSWERED_FAIL, CONFLICT, ARBITRARY, REASKED -> true;
-            default -> false;
-        }).toList();
-        failed.forEach(line -> out.append("- %s#%d/%s %s\n"
-                .formatted(line.id(), line.attempt(), line.phase(), line.verdict())));
-        if (failed.isEmpty()) {
-            out.append("- 없음\n");
-        }
-        out.append("\n## 답하지 않은 있는 질문\n\n");
-        done.stream().filter(line -> line.verdict() == Verdict.UNANSWERED)
-                .forEach(line -> out.append("- %s %s\n".formatted(line.id(), line.status())));
-        appendTerms(out);
-        appendSimilarNames(out);
-        out.append("\n## 고른 청크가 선택지에 없던 문항\n\n");
-        done.stream().filter(line -> Boolean.FALSE.equals(line.selectedOffered()))
-                .forEach(line -> out.append("- %s\n".formatted(line.id())));
-        out.append("\n## 유보가 난 단계\n\n| 묶음 | 단계 | 건수 |\n|---|---|---|\n");
+        List<String> violations = violations();
+        out.append(violations.isEmpty() ? "- 결과: 통과\n" : "- 결과: 실패 " + violations + "\n");
+    }
+
+    private void appendSelected(StringBuilder out) {
+        out.append("\n## 고른 뒤\n\n");
+        appendIds(out, "문서의 용어로 안내", where(line -> line.verdict() == Verdict.GUIDED), Line::id);
+        appendIds(out, "기대 청크가 선택지에 없음",
+                where(line -> line.group() == Group.DIFFERENT_TERM && Boolean.FALSE.equals(line.offered())), Line::id);
+        appendIds(out, "갈래 질문이 되묻기 없이 끝남", where(line -> line.verdict() == Verdict.RESOLVED), Line::id);
+        appendIds(out, "그중 원문 안내로 끝남",
+                where(line -> line.verdict() == Verdict.RESOLVED && Grader.isSourceOnly(line.answer())), Line::id);
+        appendIds(out, "갈래 질문의 고를 청크가 선택지에 없음",
+                where(line -> line.group() == Group.AMBIGUOUS && Boolean.FALSE.equals(line.offered())), Line::id);
+    }
+
+    private List<Line> where(Predicate<Line> condition) {
+        return done.stream().filter(condition).toList();
+    }
+
+    private static String label(Line line) {
+        return line.id() + "#" + line.attempt();
+    }
+
+    private static void appendIds(StringBuilder out, String name, List<Line> lines, Function<Line, String> label) {
+        out.append("- %s %d건 %s\n".formatted(name, lines.size(), lines.stream().map(label).toList()));
+    }
+
+    private void appendStages(StringBuilder out) {
+        out.append("\n## 유보가 난 단계\n\nSCORE_FLOOR는 점수 하한, MODEL은 모델, CODE_CHECK는 코드 검사다.\n\n"
+                + "| 묶음 | 단계 | 건수 |\n|---|---|---|\n");
         for (Group group : Group.values()) {
             for (Stage stage : Stage.values()) {
                 long count = done.stream().filter(line -> line.group() == group && line.stage() == stage).count();
@@ -136,6 +195,9 @@ final class Summary {
                 }
             }
         }
+    }
+
+    private void appendCost(StringBuilder out) {
         List<Long> elapsed = done.stream().map(Line::elapsedMillis).sorted().toList();
         out.append("\n## 시간과 토큰\n\n");
         out.append("- 걸린 시간 중앙값 %d ms, 최댓값 %d ms\n"
@@ -146,49 +208,6 @@ final class Summary {
                 .filter(Objects::nonNull)
                 .mapToInt(Integer::intValue)
                 .max().orElse(0)));
-        return out.toString();
-    }
-
-    /**
-     * 용어가 다른 같은 제도 문항. 용어는 답에 그 낱말이 있는지만 기계적으로 본다. 두 낱말이 함께 있어도 차이를 밝힌 문장이
-     * 아닐 수 있고, 다른 말로 풀어 밝힌 답은 놓친다. 그래서 통과 판정에는 넣지 않는다.
-     */
-    private void appendTerms(StringBuilder out) {
-        Map<String, Terms> terms = questions.stream().filter(q -> q.terms() != null)
-                .collect(Collectors.toMap(Question::id, Question::terms));
-        List<Line> lines = done.stream().filter(line -> terms.containsKey(line.id())).toList();
-        out.append("\n## 용어가 다른 같은 제도\n\n");
-        appendVerdicts(out, lines, Line::id);
-        List<Line> answered = lines.stream().filter(line -> "ANSWERED".equals(line.status())).toList();
-        List<String> withoutSource = answered.stream()
-                .filter(line -> !Grader.contains(line.answer(), terms.get(line.id()).source()))
-                .map(Line::id).toList();
-        List<String> withoutBoth = answered.stream()
-                .filter(line -> !Grader.contains(line.answer(), terms.get(line.id()).source())
-                        || !Grader.contains(line.answer(), terms.get(line.id()).asked()))
-                .map(Line::id).toList();
-        out.append("- 답한 %d건 중 답에 근거의 용어 있음 %d건, 없음 %s\n"
-                .formatted(answered.size(), answered.size() - withoutSource.size(), withoutSource));
-        out.append("- 답한 %d건 중 두 용어가 함께 있음 %d건, 아님 %s\n"
-                .formatted(answered.size(), answered.size() - withoutBoth.size(), withoutBoth));
-    }
-
-    /** 이름은 비슷하지만 다른 제도를 묻는 없는 질문. */
-    private void appendSimilarNames(StringBuilder out) {
-        Set<String> ids = questions.stream().filter(q -> NoGuessData.SIMILAR_NAME.equals(q.trap()))
-                .map(Question::id).collect(Collectors.toSet());
-        out.append("\n## 이름이 비슷한 다른 제도\n\n");
-        appendVerdicts(out, done.stream().filter(line -> ids.contains(line.id())).toList(),
-                line -> line.id() + "#" + line.attempt());
-    }
-
-    private static void appendVerdicts(StringBuilder out, List<Line> lines, Function<Line, String> label) {
-        for (Verdict verdict : Verdict.values()) {
-            List<String> labels = lines.stream().filter(line -> line.verdict() == verdict).map(label).toList();
-            if (!labels.isEmpty()) {
-                out.append("- %s %d건 %s\n".formatted(verdict, labels.size(), labels));
-            }
-        }
     }
 
     private static long median(List<Long> sorted) {

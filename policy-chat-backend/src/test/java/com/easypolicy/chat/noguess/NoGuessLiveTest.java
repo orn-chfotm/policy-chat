@@ -41,6 +41,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -130,9 +131,18 @@ class NoGuessLiveTest extends ApiTest {
     @Autowired
     ElasticsearchConnectionDetails searchConnection;
 
+    private record ChunkId(long postId, long chunkId) {
+    }
+
     /** 청크 key별 색인된 글과 청크 id. */
-    private final Map<String, ChatQueryRequest.Selected> idByKey = new HashMap<>();
+    private final Map<String, ChunkId> idByKey = new HashMap<>();
     private final Map<String, String> keyById = new HashMap<>();
+
+    /** 문항 파일이 없으면 컨테이너와 발행을 시작하기 전에 실패한다. */
+    @BeforeAll
+    static void requireQuestions() {
+        NoGuessData.bytes(QuestionSetName.valueOf(SET_NAME.toUpperCase(Locale.ROOT)).file);
+    }
 
     @Test
     @DisabledIfEnvironmentVariable(named = "NO_GUESS_RETRIEVAL_ONLY", matches = "true")
@@ -145,7 +155,7 @@ class NoGuessLiveTest extends ApiTest {
         seed();
 
         List<Question> questions = NoGuessData.questions(set);
-        new NoGuessRunner(store, answerer()).run(questions);
+        new NoGuessRunner(store, answerer()).run(set, questions);
 
         Summary summary = new Summary(set, questions, store);
         Files.writeString(directory.resolve("summary.md"), summary.markdown(), StandardCharsets.UTF_8);
@@ -220,10 +230,11 @@ class NoGuessLiveTest extends ApiTest {
         RecordingChatPort recorder = (RecordingChatPort) chatPort;
         return new NoGuessRunner.Answerer() {
             @Override
-            public Reply answer(String question, String selectedChunk) {
+            public Reply answer(String question, String selectedChunk, boolean sourceOnly) {
                 recorder.drain();
-                ChatQueryRequest request = new ChatQueryRequest(question,
-                        selectedChunk == null ? null : idByKey.get(selectedChunk));
+                ChunkId chosen = selectedChunk == null ? null : idByKey.get(selectedChunk);
+                ChatQueryRequest request = new ChatQueryRequest(question, chosen == null ? null
+                        : new ChatQueryRequest.Selected(chosen.postId(), chosen.chunkId(), sourceOnly));
                 ChatAnswerResponse response = answerService.answer(UUID.randomUUID().toString(), request, stage -> {
                 });
                 return new Reply(response.status().name(), response.answer(),
@@ -231,7 +242,7 @@ class NoGuessLiveTest extends ApiTest {
                                 .map(c -> new CitationRef(key(c.postId(), c.chunkId()), c.quotes()))
                                 .toList(),
                         response.choices().stream()
-                                .map(c -> new ChoiceRef(key(c.postId(), c.chunkId()), c.label()))
+                                .map(c -> new ChoiceRef(key(c.postId(), c.chunkId()), c.label(), c.sourceOnly()))
                                 .toList(),
                         recorder.drain());
             }
@@ -281,7 +292,7 @@ class NoGuessLiveTest extends ApiTest {
             Long chunkId = jdbc.queryForObject(
                     "select chunk_id from post_chunks where post_id = ? and title = ? and content = ?", Long.class,
                     postId, chunk.title(), chunk.content());
-            idByKey.put(chunk.key(), new ChatQueryRequest.Selected(postId, chunkId, false));
+            idByKey.put(chunk.key(), new ChunkId(postId, chunkId));
             keyById.put(postId + ":" + chunkId, chunk.key());
         }
     }

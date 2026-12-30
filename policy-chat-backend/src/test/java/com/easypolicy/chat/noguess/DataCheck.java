@@ -151,6 +151,10 @@ final class DataCheck {
             }
         }
         for (Question question : questions) {
+            // 어긋나는 조항의 문항은 조정용에만 둔다
+            if ("CONFLICT".equals(question.expectedStatus())) {
+                problems.add(question.id() + ": 최종에는 CONFLICT를 두지 않음");
+            }
             if (ids.put(question.id(), true) != null) {
                 problems.add(question.id() + ": id 중복");
             }

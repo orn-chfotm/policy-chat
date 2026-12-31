@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -266,6 +267,56 @@ class ElasticsearchHybridSearchTest {
         assertThat(both).extracting(ChunkDocument::documentId)
                 .containsExactlyInAnyOrder("1:1", "1:20", "2:2", "2:31");
         assertThat(onlyFirst).extracting(ChunkDocument::documentId).containsExactlyInAnyOrder("1:1", "1:20");
+    }
+
+    @Test
+    void 청크_하나를_저장한_필드_그대로_읽고_벡터는_읽지_않는다() {
+        ChunkDocument target = chunk(1, 10).parent(3).type("EXCEPTION").title("화분 돌봄 수당").content("매달 화분 수를 센다")
+                .breadcrumb("생활 안내 > 수당").clauseNo("제7조").pdf(5, 2, 3).relations(11, 12)
+                .effective(LocalDate.of(2026, 1, 1), LocalDate.of(2027, 1, 1)).cosine(0.6).build();
+        index(List.of(target, chunk(1, 11).cosine(1).build()));
+
+        Optional<ChunkDocument> result = searchPort.findChunk(scope(1L), 1L, 10L);
+
+        assertThat(result).isPresent();
+        ChunkDocument found = result.get();
+
+        assertThat(found.embedding()).isNull();
+        assertThat(found).isEqualTo(withoutEmbedding(target));
+    }
+
+    @Test
+    void 청크_조회는_다른_글의_같은_chunkId와_섞이지_않는다() {
+        index(List.of(
+                chunk(1, 10).content("첫 글").build(),
+                chunk(2, 10).content("둘째 글").build(),
+                chunk(3, 11).build()));
+        SearchScope scope = scope(1L, 2L, 3L);
+
+        assertThat(searchPort.findChunk(scope, 2L, 10L)).map(ChunkDocument::content).contains("둘째 글");
+        assertThat(searchPort.findChunk(scope, 1L, 10L)).map(ChunkDocument::content).contains("첫 글");
+        assertThat(searchPort.findChunk(scope, 3L, 10L)).isEmpty();
+    }
+
+    @Test
+    void 범위에_없는_글의_청크는_읽지_않는다() {
+        index(List.of(chunk(1, 10).build(), chunk(2, 20).build()));
+
+        assertThat(searchPort.findChunk(scope(1L), 1L, 10L)).isPresent();
+        assertThat(searchPort.findChunk(scope(1L), 2L, 20L)).isEmpty();
+    }
+
+    @Test
+    void 청크_조회도_시행일_조건을_건다() {
+        index(List.of(
+                dated(1, DATE, null),
+                dated(2, DATE.plusDays(1), null),
+                dated(3, null, DATE),
+                dated(4, null, DATE.plusDays(1))));
+
+        assertThat(LongStream.rangeClosed(1, 4)
+                .filter(id -> searchPort.findChunk(scope(1L), 1L, id).isPresent()))
+                .containsExactly(1L, 4L);
     }
 
     private void index(List<ChunkDocument> documents) {

@@ -148,6 +148,43 @@ class ElasticsearchHybridSearchFailureTest {
         assertFailure(this::findRelated, Reason.UNAVAILABLE, output);
     }
 
+    @Test
+    void 청크_조회의_장애는_SearchException이다(CapturedOutput output) {
+        handler = HttpExchange::close;
+        assertFailure(this::findChunk, Reason.UNAVAILABLE, output);
+
+        handler = exchange -> respond(exchange, 503, "{\"error\":{\"type\":\"unavailable\",\"reason\":\""
+                + QUESTION + SECRET + "\"},\"status\":503}");
+        assertFailure(this::findChunk, Reason.UNAVAILABLE, output);
+
+        handler = exchange -> respond(exchange, 400, failure(400));
+        assertFailure(this::findChunk, Reason.REJECTED, output);
+
+        handler = exchange -> respond(exchange, 200, "{\"took\":1,\"timed_out\":false," + SHARDS_FAILED + ","
+                + HITS + "}");
+        assertFailure(this::findChunk, Reason.UNAVAILABLE, output);
+    }
+
+    @Test
+    void 청크_조회는_get이_아니라_검색_한_번이고_글이_없으면_부르지_않는다() {
+        handler = exchange -> respond(exchange, 200, "{\"took\":1,\"timed_out\":false," + SHARDS_OK + ","
+                + HITS + "}");
+
+        run(port -> {
+            assertThat(port.findChunk(new SearchScope(List.of(), SCOPE.date()), 1L, 1L)).isEmpty();
+            assertThat(port.findChunk(SCOPE, 1L, 1L)).isEmpty();
+        });
+
+        assertThat(requests).singleElement().satisfies(request -> assertThat(request)
+                .contains("_search", "allow_partial_search_results=false", "effectiveFrom", "effectiveTo",
+                        "embedding")
+                .doesNotContain("/_doc/"));
+    }
+
+    private void findChunk(SearchPort port) {
+        port.findChunk(SCOPE, 1L, 1L);
+    }
+
     private void searchHybrid(SearchPort port) {
         port.searchHybrid(SCOPE, QUESTION, List.of(), vector(1));
     }

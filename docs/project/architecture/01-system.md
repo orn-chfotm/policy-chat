@@ -12,7 +12,7 @@
   ▼                                       ▼
 policy-chat-admin-frontend              policy-chat-user-frontend
 (Next.js / Node)                        (React + Vite 정적 파일)
-  │ rewrites /api                         │ /api/chat/query (CORS 허용)
+  │ rewrites /api                         │ /api/chat/** (질문만 CORS 허용)
   └──────────────┬────────────────────────┘
                  ▼
 policy-chat-backend (Java 단일 프로젝트, DDD 도메인 패키지)

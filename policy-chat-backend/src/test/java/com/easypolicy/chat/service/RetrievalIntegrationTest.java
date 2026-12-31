@@ -223,6 +223,58 @@ class RetrievalIntegrationTest extends ApiTest {
                 .containsExactly(new ChunkDocument.SourceAnchor("MANUAL", null, null, null));
     }
 
+    @Test
+    void 고른_청크는_활성_글에서_관련_청크와_함께_읽고_임베딩하지_않는다() throws Exception {
+        long postId = activePost();
+        index(chunk(postId, 10).content(QUESTION).clauseNo("제7조").relations(30).cosine(0.6).build(),
+                chunk(postId, 30).title("복장").content("편한 옷").build(),
+                chunk(postId, 40).content(QUESTION).cosine(1).build());
+
+        assertThat(retrievalService.isSelectable(postId, 10L)).isTrue();
+        RetrievedContext result = retrievalService.retrieveSelected(postId, 10L).orElseThrow();
+
+        assertThat(ids(result)).containsExactly(10L, 30L);
+        assertThat(result.chunks()).extracting(ContextChunk::core).containsExactly(true, false);
+        assertThat(result.chunks()).extracting(ContextChunk::vectorScore).containsOnlyNulls();
+        assertThat(result.topVectorScore()).isNull();
+        assertThat(result.clauseMatched()).isFalse();
+        verify(embeddingPort, never()).embed(anyList());
+        verify(searchPort, never()).searchHybrid(any(), any(), anyList(), any());
+    }
+
+    @Test
+    void 비활성_글이거나_시행_중이_아니거나_없는_청크는_고를_수_없다() throws Exception {
+        long boardId = createBoard();
+        long oldPost = post(boardId);
+        long newPost = post(boardId);
+        activate(boardId, newPost);
+        index(chunk(oldPost, 1).content(QUESTION).build(),
+                chunk(newPost, 2).content(QUESTION).effective(TODAY.plusDays(1), null).build(),
+                chunk(newPost, 3).content(QUESTION).effective(null, TODAY).build(),
+                chunk(newPost, 4).content(QUESTION).effective(TODAY, TODAY.plusDays(1)).build());
+
+        assertThat(retrievalService.isSelectable(newPost, 4L)).isTrue();
+        assertThat(retrievalService.retrieveSelected(newPost, 4L)).isPresent();
+        for (long[] target : new long[][] {{oldPost, 1}, {newPost, 1}, {newPost, 2}, {newPost, 3}, {newPost, 99}}) {
+            assertThat(retrievalService.isSelectable(target[0], target[1])).isFalse();
+            assertThat(retrievalService.retrieveSelected(target[0], target[1])).isEmpty();
+        }
+    }
+
+    @Test
+    void 활성_글이_바뀌면_재확인에_실패한다() throws Exception {
+        long boardId = createBoard();
+        long oldPost = post(boardId);
+        long newPost = post(boardId);
+        activate(boardId, oldPost);
+        List<ChunkDocument> chunks = List.of(chunk(oldPost, 1).build());
+
+        assertThat(retrievalService.isStillValid(chunks)).isTrue();
+        activate(boardId, newPost);
+
+        assertThat(retrievalService.isStillValid(chunks)).isFalse();
+    }
+
     private long post(long boardId) throws Exception {
         return readNumber(postJson("{\"title\":\"생활 안내\"}", "/api/boards/{id}/posts", boardId), "$.data.id");
     }

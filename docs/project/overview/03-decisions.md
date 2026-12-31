@@ -1,6 +1,6 @@
 # 기술서와 달라진 결정
 
-> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20~D-29는 2026-12-24, D-30~D-31은 2026-12-26, D-32부터 2026-12-27). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
+> 근거: 사용자 결정(D-01~D-12는 2026-12-22, D-13~D-19는 2026-12-23, D-20~D-29는 2026-12-24, D-30~D-31은 2026-12-26, D-32~D-33은 2026-12-27, D-34~D-37은 2026-12-28, D-38부터 2026-12-29). 기술서 v6.0과 충돌하면 이 문서가 우선한다.
 
 | ID | 결정 | 기술서 v6.0 | 영향 |
 |---|---|---|---|
@@ -37,3 +37,9 @@
 | D-31 | 사용자 API의 수정·삭제 대상이 없으면(조회 결과 없음, 영향 행 0건) 0건으로 넘기지 않고 `ApplicationException`으로 `FailResponse`를 돌려준다. 코드는 `<DOMAIN>_UPDATE_FAILED`·`<DOMAIN>_DELETE_FAILED`, 상태는 404, 화면은 message를 오류 알림으로 보여준다. 색인 Worker 내부의 0건(소유권 상실, 멱등 삭제)은 정상 신호라 예외로 바꾸지 않는다(2026-12-26) | 처리 방식 없음 | [BE Repository 규칙](../../../policy-chat-backend/.claude/rules/persistence/01-repository.md) 6절, [예외](../../../policy-chat-backend/.claude/rules/exception/01-exception.md) |
 | D-32 | 게시글을 완전 삭제할 수 있다. 발행 중인 글, 그 글의 색인 Job이 진행 중인 글, 텍스트 추출이 대기·진행 중인 글은 409로 막고 나머지(`DRAFT`·`APPROVED`·`ARCHIVED`)는 지운다. 청크·출처·연관·파일 기록·추출 Job·색인 Job을 함께 지우고, 다른 글이 쓰지 않는 원본 PDF는 커밋 뒤 지운다. 이 글을 복제한 글은 남기고 원본 표시(`source_post_id`)만 비운다. 지운 과거 글은 다시 발행할 수 없다(D-08). 커밋 뒤 파일·ES 정리가 실패해도 성공으로 응답하고 서버 로그만 남긴다. 휴지통·복원은 두지 않는다 | 삭제 기능 없음 | [backend/01-api-contract](../backend/01-api-contract.md), [database/postgresql/01-data-model](../database/postgresql/01-data-model.md) 6절, [frontend/01-admin](../frontend/01-admin.md) |
 | D-33 | 게시글 복제는 확인을 받은 뒤 실행한다. 제목 "'<제목>' 글을 새 게시글로 복제할까요?", 설명 "제목, 파일, 청크를 그대로 가진 작성 중 글을 만들고 편집 화면으로 이동합니다. 원본 글은 바뀌지 않습니다.", 확인 버튼 "복제" | 없음 | [frontend/01-admin](../frontend/01-admin.md) |
+| D-34 | 질문 응답은 SSE로 진행 상태를 보내고 검증이 끝난 답을 한 번에 보낸다. 이전 대화는 받지도 넘기지도 않는다. 여러 갈래면 `NEEDS_CLARIFICATION`과 선택지를 돌려주고, 고른 청크를 원래 질문과 함께 다시 받는다. 근거가 상충하면 답 없이 어긋나는 근거 원문을 보인다. 한 사람의 동시 질문은 화면에서만 막는다 | 상태 세 개, history 전달(§22, §23) | [backend/01-api-contract](../backend/01-api-contract.md) 4절, 5절 |
+| D-35 | 문서에서 찾지 못했거나 관계없는 질문에는 예상해서 답하지 않는다. 점수 하한, 모델 판정, 코드 검사 중 하나라도 통과하지 못하면 `NO_EVIDENCE`다. 여러 갈래면 되묻고, 고른 청크와 그 관련 청크만으로 답한다. 관련 청크는 ES에서 읽고 활성 글은 PostgreSQL로 확인한다 | 근거 부족 기준과 확장 조회 위치 없음 | [ai/rag/01-query](../ai/rag/01-query.md) 5절, 7절, 8절 |
+| D-36 | 질문 응답의 동시 처리 수, 대기열, 제한 시간과 로컬 모델의 실행 값은 아래 문서의 시작값을 쓰고 실측한 뒤 설정으로 조정한다. 로컬은 한 번에 한 질문을 처리한다 | 값 없음(§25, §27), 운영 예시만 있음(§21) | [infra/server/01-capacity](../infra/server/01-capacity.md) 4절, [ai/ollama/01-models](../ai/ollama/01-models.md) 4절 |
+| D-37 | 채팅은 발행 중인 글의 원본 파일만 여는 전용 경로를 쓴다. 관리자용 파일 API는 바꾸지 않는다. CORS는 질문 API에만, 설정한 채팅 주소에만 연다 | 채팅 전용 경로 없음(§22) | [backend/01-api-contract](../backend/01-api-contract.md), [quality/01-security](../quality/01-security.md) |
+| D-38 | 질문과 근거의 용어가 다르거나 모델이 적은 대상이 원문에 없으면 바로 답하지 않고, 문서에 있는 용어나 제목을 알려 그 내용을 볼지 먼저 확인한다. 인용이나 숫자가 원문과 맞지 않는 답은 확인하지 않고 `NO_EVIDENCE`다. 같은 제도인지는 사용자가 판단한다. 모델은 질문의 대상과 근거의 대상을 적고 비교는 코드가 한다. 확인하면 답을 만들지 않고 문서 원문을 보인다. 동의어 사전을 모델에 전달하는 기능은 후속으로 남긴다 | 용어가 다를 때의 규칙 없음 | [ai/rag/01-query](../ai/rag/01-query.md) 7절, [ai/ollama/01-models](../ai/ollama/01-models.md) 4절, 5절, [backend/01-api-contract](../backend/01-api-contract.md) 4절, [overview/01-overview](01-overview.md) 5절 |
+| D-39 | 채팅의 통신, 입력 폼, 응답 폼, 이벤트를 프레임워크를 쓰지 않는 공통 모듈로 만든다. React·Next는 연결 컴포넌트로, JSP·Thymeleaf는 빌드한 파일로 넣는다. HTML 구조, class 이름, 상태 값, 이벤트는 고정하고 CSS와 위치만 바꾼다. 사용자 화면은 Docker 컨테이너로 만들지 않고 로컬은 Vite, 배포는 정적 파일로 한다 | 포털 위젯(§23) | [frontend/02-chat](../frontend/02-chat.md), [infra/docker/01-deployment](../infra/docker/01-deployment.md) |

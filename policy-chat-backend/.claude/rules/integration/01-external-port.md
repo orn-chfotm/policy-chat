@@ -22,30 +22,9 @@ paths:
 
 ## 1. 설정
 
-Spring AI의 자동 설정 하나로 두 endpoint를 표현하기 어려우므로 Bean을 직접 등록한다. 속성 이름은 예시다.
+Spring AI의 자동 설정 하나로 두 endpoint를 표현하기 어려우므로 Bean을 직접 등록한다. 파일을 나누는 기준과 객체로 받는 방법은 [설정값](../config/01-properties.md)에 있다.
 
-```yaml
-# application.yml: 임베딩 모델은 모든 환경에서 같다
-easy-policy:
-  ai:
-    embedding:
-      model: bge-m3
-      digest: 7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab
-
-# application-local.yml: 기본값은 PC에서 직접 실행할 때 쓰고, Compose는 환경 변수로 넣는다
-easy-policy:
-  ai:
-    embedding:
-      base-url: ${OLLAMA_EMBEDDING_URL:http://localhost:11434}
-
-# application-prod.yml: 기본값을 두지 않는다
-easy-policy:
-  ai:
-    embedding:
-      base-url: ${OLLAMA_EMBEDDING_URL}
-```
-
-환경별 주소는 [Docker 배포](../../../../docs/project/infra/docker/01-deployment.md) 3절에 있다. 답변 생성 설정(로컬 `qwen3.5:4b`, 운영 `http://ollama-llm:11434`와 `qwen3.5:9b`)은 질문 응답을 만들 때 추가한다.
+환경별 주소는 [Docker 배포](../../../../docs/project/infra/docker/01-deployment.md) 3절에 있다. 답변 생성 설정은 `easy-policy.ai.chat`(주소 `OLLAMA_LLM_URL`, 모델, `num-ctx`, `num-predict`, 제한 시간)과 `easy-policy.chat`(원문 예산 `context-tokens`, 동시 처리 수, 대기열, 대기 제한, 점수 하한)에 둔다. 환경마다 다르므로 프로파일별 yml에 쓴다.
 
 ## 2. 응답 검증
 - 임베딩 요청 값, 입력 한도, 한도 초과와 일시 오류의 구별은 [모델](../../../../docs/project/ai/ollama/01-models.md) 3절을 따른다. 한도 초과는 재시도하지 않는다.

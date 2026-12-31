@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C안. 문답 회신서</title>
+<style>
+:root{--fg:#1d2939;--primary:#1f5fe0;--muted:#f5f7fb;--mfg:#596577;--accent:#eaf1fe;--afg:#1b4fc0;--border:#dfe5ee;--input:#cfd7e3;--sec:#eef2f8;--red:#b42318}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:var(--muted);color:var(--fg);font-size:15px;line-height:1.6}
+button{font:inherit;cursor:pointer;color:inherit}button:disabled{cursor:default}
+.tool{background:#111827;color:#cbd5e1;font-size:12px;padding:6px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.tool b{color:#fff;margin-right:6px}.tool button{background:none;border:1px solid #374151;color:#cbd5e1;border-radius:4px;padding:1px 7px}.tool button.on{background:#fff;color:#111827}
+.ask{position:sticky;top:0;z-index:2;background:var(--fg);color:#fff;padding:16px 16px 14px}
+.wrap{max-width:960px;margin:0 auto}
+.ask h1{font-size:18px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.ask h1 small{font-size:13px;font-weight:400;color:#cbd5e1}
+.row{display:flex;gap:8px;margin-top:9px}
+input{flex:1;min-width:0;font:inherit;font-size:16px;border:0;border-radius:8px;padding:12px 16px}input:disabled{background:#98a2b3;color:#1d2939}input:disabled::placeholder{color:#1d2939}
+.send{background:var(--primary);color:#fff;border:0;border-radius:8px;padding:0 24px;font-weight:700;white-space:nowrap}
+.send.stop{background:#fff;color:var(--fg)}
+.hint{font-size:12.5px;color:#cbd5e1;margin-top:7px}
+#feed{padding:20px 16px 60px}
+.rec{background:#fff;border:1px solid var(--border);border-radius:10px;margin-bottom:18px;overflow:hidden}
+.rec.cur{border-color:var(--fg)}
+.rh{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 18px;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--mfg)}
+.badge{font-weight:700;border-radius:4px;padding:1px 9px;background:var(--accent);color:var(--afg)}
+.hold .badge{background:var(--sec);color:#344054}.conf .badge{background:#e8eafc;color:#3538a0}.late .badge{background:#fdeecb;color:#8a5300}.fail .badge{background:#fde3e1;color:var(--red)}
+.late .rh{background:#fffaf0}.fail .rh{background:#fff6f5}
+.f{display:grid;grid-template-columns:110px 1fr;border-bottom:1px solid var(--border)}.f:last-child{border-bottom:0}
+.f>dt{padding:11px 18px;font-size:13px;font-weight:700;color:var(--mfg);background:#fafbfd}.f>dd{padding:11px 18px;min-width:0}
+.ans{font-size:19px;font-weight:700}
+.src{display:grid;grid-template-columns:1fr 190px;gap:18px}.src+.src{border-top:1px solid var(--border);margin-top:14px;padding-top:14px}
+.src blockquote{font-size:16px;line-height:1.9;white-space:pre-line}
+mark{background:#dce8fd;color:inherit;padding:1px 2px}
+.side{font-size:12.5px;color:var(--mfg);border-left:1px solid var(--border);padding-left:14px}.side b{display:block;color:var(--fg);font-size:13.5px}
+.side a{display:block;margin-top:8px;text-align:center;border:1px solid var(--primary);color:var(--afg);border-radius:6px;padding:6px;text-decoration:none;font-weight:700;font-size:13.5px}
+.side em{display:block;font-style:normal;color:var(--fg);font-weight:600;margin-top:8px}
+.btn{border:1px solid var(--input);background:#fff;border-radius:6px;padding:5px 13px;font-weight:600;font-size:14px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12.5px;color:var(--mfg);border-bottom:2px solid var(--border);padding:5px 8px}td{border-bottom:1px solid var(--border);padding:9px 8px;vertical-align:top}
+.pickb{background:var(--primary);color:#fff;border:0;border-radius:6px;padding:4px 12px;font-weight:700;white-space:nowrap}.pickb:disabled{background:var(--sec);color:var(--mfg)}
+tr.sel td{background:var(--accent)}tr.sel .pickb{background:var(--fg);color:#fff}
+.track{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:10px 0 6px}.track div{border-top:6px solid var(--sec);padding-top:4px;font-size:13px;color:var(--mfg)}
+.track .done{border-color:var(--primary)}.track .now{border-color:var(--primary);color:var(--fg);font-weight:700;animation:p 1.2s ease-in-out infinite}
+@keyframes p{50%{border-color:#b6ccf6}}
+.sk{height:12px;background:var(--sec);border-radius:4px;margin:7px 0;width:80%;animation:p2 1.2s ease-in-out infinite}.sk+.sk{width:55%}@keyframes p2{50%{opacity:.4}}
+.start{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.box{background:#fff;border:1px solid var(--border);border-radius:10px;padding:20px 22px}.box h2{font-size:16px;margin-bottom:8px}
+.box .btn{display:block;width:100%;text-align:left}
+.older{font-size:13px;color:var(--mfg);margin:26px 0 8px}
+.phone{position:fixed;inset:0;background:rgba(15,23,42,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:9}
+.phone iframe{width:390px;height:min(780px,86vh);border:8px solid #111;border-radius:30px;background:#fff}
+@media(max-width:700px){
+ .f{grid-template-columns:1fr}.f>dt{padding:6px 14px 0;background:none}.f>dd{padding:4px 14px 11px}
+ .src{grid-template-columns:1fr;gap:8px}.side{border-left:0;border-top:1px dashed var(--border);padding:8px 0 0}
+ .start{grid-template-columns:1fr}.send{padding:0 14px}.ask h1 small{display:none}
+ table,tbody,tr,td{display:block}thead{display:none}tr{border:1px solid var(--border);border-radius:8px;margin-bottom:8px}td{border:0;padding:3px 10px}
+}
+body.embed .tool{display:none}
+</style>
+</head>
+<body>
+<div class="tool" id="tool"></div>
+<div class="ask"><div class="wrap">
+ <h1>사내 규정 질의 <small>질문 한 건마다 회신 한 장. 이어 묻기는 되지 않습니다.</small></h1>
+ <div class="row"><input id="inp" aria-label="질문"><button class="send" id="send">질문하기</button></div>
+ <div class="hint">매번 처음 묻는 것처럼 대상과 상황을 모두 적어 주세요. 새로고침하면 회신이 사라집니다.</div>
+</div></div>
+<div class="wrap" id="feed"></div>
+<div class="phone" id="phone"><button class="btn" id="pclose">닫기</button><iframe id="frame" title="휴대폰 폭 미리보기"></iframe></div>
+<script>
+const STATES=[["start","첫 화면"],["queued","대기"],["gen","생성 중"],["verify","검증 중"],["cancel","취소됨"],["pdf","PDF 근거"],["manual","직접 작성 근거"],["none","근거 없음"],["conflict","근거 상충"],["clarify","되묻기"],["chosen","고른 뒤"],["changed","규정 변경"],["timeout","대기 초과"],["error","장애"]];
+const Q={pdf:"방문객 주차권은 하루에 몇 장까지 발급받을 수 있나요?",manual:"회의실을 예약하고 안 쓰면 어떻게 되나요?",none:"옥상 텃밭에 반려동물을 데려갈 수 있나요?",conflict:"대여한 업무용 카메라는 며칠 안에 반납해야 하나요?",clarify:"공용 자전거 이용 시간이 어떻게 되나요?"};
+const OPTS=[["자전거 운영 > 이용 시간","제5조","3쪽","“본관 거치대의 자전거는 평일 08시부터 …”"],["자전거 운영 > 이용 시간","제5조","7쪽","“연구동 거치대의 자전거는 평일 09시부터 …”"],["자전거 운영 > 야간 이용 신청","제9조","직접 작성","-"]];
+const $=id=>document.getElementById(id);
+let state=location.hash.slice(1)||"pdf",pick=1,typed="",timers=[],sec=18;
+if(!STATES.some(s=>s[0]===state))state="pdf";
+if(location.search.includes("m=1"))document.body.classList.add("embed");
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const busy=()=>["queued","gen","verify"].includes(state);
+const f=(k,v)=>`<dl class="f"><dt>${k}</dt><dd>${v}</dd></dl>`;
+const rec=(no,cls,badge,rows,cur=true)=>`<article class="rec ${cls}${cur?" cur":""}"><div class="rh"><span>질문 ${no}</span><span class="badge">${badge}</span></div>${rows}</article>`;
+const src=(title,meta,quote,page)=>`<div class="src"><blockquote>${quote}</blockquote><div class="side"><b>${title}</b>${meta}${page?`<em>원본 ${page}쪽을 확인하세요</em><a href="#" data-pdf="${page}">PDF ${page}쪽 열기 (새 탭)</a>`:"<em>직접 작성한 규정</em>"}</div></div>`;
+const srcPdf=()=>src("주차 관리 > 방문객 주차권 발급","제12조 · 4쪽 · 시행 2026-01-01","<mark>방문객 주차권은 부서별로 1일 3장 이내에서 발급한다.</mark>",4);
+const srcMan=()=>src("회의실 이용 > 예약 취소와 미사용","제7조 · 시행 2026-03-01",`① 예약자는 사용하지 않게 된 회의실을 시작 30분 전까지 취소한다.
+② <mark>시작 후 15분이 지나도록 입실하지 않으면 예약은 자동으로 취소된다.</mark>
+③ 한 달에 세 번 이상 자동 취소된 사람은 다음 달 첫 주 예약이 제한된다.`);
+const answered=(no,q,a,s,cur)=>rec(no,"","답변 · 원문 확인 필요",f("질문",q)+f("답",`<div class="ans">${a}</div>`)+f("근거 원문",s),cur);
+const APDF="방문객 주차권은 부서별로 하루 3장까지 발급받을 수 있습니다.",AMAN="시작 후 15분 안에 입실하지 않으면 예약이 자동 취소됩니다.";
+const table=sel=>`같은 질문에 해당하는 항목이 여러 개이고 내용이 다릅니다. 고르면 바로 질문합니다.<table><thead><tr><th>규정 항목</th><th>조항</th><th>위치</th><th>본문 첫 부분</th><th></th></tr></thead><tbody>${OPTS.map((o,i)=>`<tr class="${sel===i?"sel":""}"><td><b>${o[0]}</b></td><td>${o[1]}</td><td>${o[2]}</td><td>${o[3]}</td><td><button class="pickb" data-pick="${i}" ${sel===null?"":"disabled"}>${sel===i?"선택함":"이 항목"}</button></td></tr>`).join("")}</tbody></table>`;
+const retry='<button class="btn" data-act="retry">다시 시도</button>';
+function current(){
+ const q=k=>typed?esc(typed):Q[k];
+ switch(state){
+  case"pdf":return answered(2,q("pdf"),APDF,srcPdf());
+  case"manual":return answered(2,q("manual"),AMAN,srcMan());
+  case"queued":case"gen":case"verify":{const i=state==="queued"?0:state==="gen"?1:2;
+   return rec(2,"",`진행 중 · <span class="sec">${sec}</span>초`,f("질문",q("pdf"))+f("진행",`<div role="status"><b>${["앞에 2건이 있어 순서를 기다리고 있어요","답변을 만들고 있어요","답을 근거 원문과 대조하고 있어요"][i]}</b></div><div class="track">${["대기","답변 생성","근거 검증"].map((n,k)=>`<div class="${k<i?"done":k===i?"now":""}">${n}</div>`).join("")}</div><div style="font-size:13px;color:var(--mfg)">30초 넘게 걸릴 수 있어요. 창을 닫으면 질문이 취소됩니다.</div><button class="btn" data-act="cancel">취소</button>`)+f("답",'<div class="sk"></div>')+f("근거 원문",'<div class="sk"></div><div class="sk"></div>'))}
+  case"cancel":return rec(2,"hold","취소함",f("질문",q("pdf"))+f("결과",'질문을 취소했습니다. 답은 만들지 않았습니다.<br><button class="btn" data-act="retry">같은 질문 다시 보내기</button>'));
+  case"none":return rec(2,"hold","답변 보류",f("질문",q("none"))+f("답",'<div class="ans">규정에서 근거를 찾지 못해 답하지 않았습니다.</div>')+f("다음 할 일","추측해서 안내하지 않습니다. <b>담당 부서에 문의해 주세요.</b><br>대상이나 상황을 더 적어 새로 질문하면 찾을 수도 있습니다."));
+  case"conflict":return rec(2,"conf","⇄ 근거가 서로 다름",f("질문",q("conflict"))+f("답",'<div class="ans">두 규정의 반납 기한이 달라 하나로 답하지 않았습니다.</div>어느 쪽을 적용할지는 담당 부서에 확인해 주세요.')+f("근거 원문",src("장비 대여 > 반납","제6조 · 2쪽 · 시행 2025-07-01","<mark>대여 장비는 대여일부터 5일 이내에 반납하여야 한다.</mark>",2)+src("촬영 장비 관리 > 대여 기간","제4조 · 9쪽 · 시행 2026-02-01","<mark>카메라의 대여 기간은 7일로 한다.</mark>",9)));
+  case"clarify":return rec(2,"","항목 선택 필요",f("질문",Q.clarify)+f("어느 규정인가요",table(null)));
+  case"chosen":{const a=["본관 거치대는 평일 08시부터 19시까지","연구동 거치대는 평일 09시부터 18시까지","야간에는 신청한 사람만 22시까지"][pick]+" 이용할 수 있습니다.";
+   const s=pick<2?src(OPTS[pick][0],`제5조 · ${OPTS[pick][2]} · 시행 2026-04-01`,`<mark>${["본관 거치대의 자전거는 평일 08시부터 19시까지 이용한다.","연구동 거치대의 자전거는 평일 09시부터 18시까지 이용한다."][pick]}</mark>`,[3,7][pick]):src(OPTS[2][0],"제9조 · 시행 2026-04-01","<mark>야간 이용을 신청한 사람은 22시까지 이용할 수 있다.</mark>");
+   return answered(3,`${Q.clarify}<br><small>고른 항목: <b>${OPTS[pick][0]} · ${OPTS[pick][2]}</b></small>`,a,s)+rec(2,"hold","항목을 골랐음 · 질문 3으로 답함",f("질문",Q.clarify)+f("선택",table(pick)),false)}
+  case"changed":return rec(2,"hold","규정이 바뀜",f("질문",q("clarify"))+f("결과",'선택하는 사이에 규정이 바뀌어 답하지 않았습니다. 같은 내용을 다시 질문해 주세요.<br><button class="btn" data-act="retry">다시 질문하기</button>'));
+  case"timeout":return rec(2,"late","지금 질문이 많음",f("질문",q("pdf"))+f("결과",`<div class="ans">순서를 기다리는 시간이 초과됐습니다.</div>잠시 후 다시 시도해 주세요. 규정에 답이 없다는 뜻은 아닙니다.<br>${retry}`));
+  case"error":return rec(2,"fail","! 오류",f("질문",q("pdf"))+f("결과",`<div class="ans" role="alert">서버에 연결하지 못했습니다.</div>네트워크를 확인하고 다시 시도해 주세요. 계속되면 관리자에게 알려 주세요.<br>${retry}`));
+ }
+}
+function render(){
+ $("tool").innerHTML="<b>시안 상태</b>"+STATES.map(s=>`<button data-state="${s[0]}" class="${s[0]===state?"on":""}">${s[1]}</button>`).join("")+'<button data-act="phone">휴대폰 폭 보기</button>';
+ if(state==="start"){
+  $("feed").innerHTML=`<div class="start"><div class="box"><h2>이렇게 질문해 주세요</h2>이전 질문을 기억하지 않습니다.<br><br><span style="color:var(--mfg)">이렇게 묻지 마세요</span><br>“그럼 연구동은요?”<br><br><span style="color:var(--mfg)">이렇게 물어보세요</span><br><b>“연구동 공용 자전거는 몇 시까지 탈 수 있나요?”</b><br><br>발행된 규정에서 근거를 찾지 못하면 답하지 않습니다.</div><div class="box"><h2>예시 질문</h2>${[Q.pdf,Q.manual,Q.clarify].map(x=>`<button class="btn" data-ex="${x}">${x}</button>`).join("")}</div></div>`;
+ }else{
+  const prev=state==="manual"?answered(1,Q.pdf,APDF,srcPdf(),false):answered(1,Q.manual,AMAN,srcMan(),false);
+  $("feed").innerHTML=current()+'<div class="older">이전 질문 (이번 질문에는 영향을 주지 않습니다)</div>'+prev;
+ }
+ const b=busy();
+ $("inp").disabled=b;
+ $("inp").placeholder=b?"답이 올 때까지 다음 질문을 보낼 수 없습니다":"예) 방문객 주차권은 하루에 몇 장까지 발급되나요?";
+ $("send").textContent=b?"취소":"질문하기";$("send").className="send"+(b?" stop":"");
+ window.scrollTo(0,0);
+}
+function go(s){timers.forEach(clearTimeout);timers=[];if(s==="queued")sec=12;state=s;render()}
+function later(end){timers.push(setTimeout(()=>{state="verify";render()},2500));timers.push(setTimeout(()=>go(end),4000))}
+function run(start,end){go(start);if(start==="queued")timers.push(setTimeout(()=>{state="gen";render();later(end)},2500));else later(end)}
+setInterval(()=>{if(busy()){sec++;document.querySelectorAll(".sec").forEach(e=>e.textContent=sec)}},1000);
+document.addEventListener("click",e=>{
+ const t=e.target.closest("button,a");if(!t)return;const d=t.dataset;
+ if(d.pdf){e.preventDefault();alert("실제 화면에서는 새 탭에서 전체 PDF의 "+d.pdf+"쪽이 열립니다.")}
+ else if(d.state){typed="";go(d.state)}
+ else if(d.pick){pick=+d.pick;run("gen","chosen")}
+ else if(d.ex){$("inp").value=d.ex;$("inp").focus()}
+ else if(d.act==="cancel")go("cancel");
+ else if(d.act==="retry")run("queued","pdf");
+ else if(d.act==="phone"){$("frame").src=location.href.split("#")[0].split("?")[0]+"?m=1#"+state;$("phone").style.display="flex"}
+ else if(t.id==="pclose")$("phone").style.display="none";
+ else if(t.id==="send"){if(busy())return go("cancel");const v=$("inp").value.trim();if(!v)return;typed=v;$("inp").value="";run("queued","pdf")}
+});
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)$("send").click()});
+render();
+</script>
+</body>
+</html>

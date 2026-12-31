@@ -13,8 +13,18 @@ easy-policy:
   ai:
     embedding:
       base-url: ${OLLAMA_EMBEDDING_URL}
+    chat:
+      base-url: ${OLLAMA_LLM_URL}
+      model: qwen3.5:9b
+      num-ctx: 8192
+      timeout: 60s
   chat:
     context-tokens: 4000 # 검색 원문의 토큰 예산. 운영 초기값 2K~4K의 상한
+    concurrency: 4
+    queue:
+      capacity: 100
+      wait-timeout: 60s
+    allowed-origins: ${CHAT_ALLOWED_ORIGINS} # 쉼표로 구분
 
 springdoc:
   api-docs:

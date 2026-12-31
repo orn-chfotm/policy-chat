@@ -23,6 +23,8 @@ public class ContextBuilder {
     // 1.5자를 정수 계산으로 나타낸 비율(3자 = 2토큰)
     private static final int CHARS_PER_UNIT = 3;
     private static final int TOKENS_PER_UNIT = 2;
+    // 관계 종류와 청크 유형에 함께 쓰는 이름
+    private static final String EXCEPTION = "EXCEPTION";
 
     private final ChatProperties properties;
 
@@ -33,7 +35,7 @@ public class ContextBuilder {
      * <p>빠진 핵심 청크에서만 나온 관련 청크는 넣지 않는다. 빠진 핵심 청크가 남은 핵심 청크의 관련 청크면 다른 관련
      * 청크와 똑같이 다룬다. 중복 제거에서 핵심은 결과에 들어간 핵심만 뜻한다.
      */
-    public List<ContextChunk> build(List<RankedChunk> cores, List<ChunkDocument> related) {
+    public Result build(List<RankedChunk> cores, List<ChunkDocument> related) {
         List<ContextChunk> result = new ArrayList<>();
         Set<String> added = new HashSet<>();
         int remaining = properties.contextTokens();
@@ -61,7 +63,17 @@ public class ContextBuilder {
                 }
             }
         }
-        return result;
+        boolean coreDropped = cores.stream().anyMatch(core -> !added.contains(core.chunk().documentId()));
+        boolean exceptionDropped = included.stream().anyMatch(core -> related.stream()
+                .anyMatch(chunk -> isException(core, chunk) && !added.contains(chunk.documentId())));
+        return new Result(result, coreDropped || exceptionDropped);
+    }
+
+    /**
+     * 근거 목록. {@code essentialDropped}는 예산 때문에 핵심 청크나, 결과에 든 핵심 청크의 예외 청크(관계 종류나 유형이
+     * {@code EXCEPTION})가 {@code chunks}에서 빠졌는지다.
+     */
+    public record Result(List<ContextChunk> chunks, boolean essentialDropped) {
     }
 
     /** {@code core}의 관련 청크가 아니면 null이고, 맞으면 작을수록 앞에 둔다. */
@@ -80,6 +92,14 @@ public class ContextBuilder {
             return 2;
         }
         return chunk.chunkId().equals(core.parentId()) ? 3 : null;
+    }
+
+    /** {@code chunk}가 {@code core}의 관련 청크이면서 예외인지. */
+    private static boolean isException(ChunkDocument core, ChunkDocument chunk) {
+        return relationOrder(core, chunk) != null
+                && (EXCEPTION.equals(chunk.type()) || core.relations().stream().anyMatch(
+                        r -> r.targetChunkId().equals(chunk.chunkId())
+                                && EXCEPTION.equals(r.relationType())));
     }
 
     // 어림값이라 숫자가 많은 표는 실제 토큰이 더 많을 수 있다(측정 예: 166자 표가 132토큰)

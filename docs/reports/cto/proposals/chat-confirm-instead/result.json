@@ -1,0 +1,5 @@
+{
+  "status": "applied",
+  "at": "2026-12-31T00:03:05.962Z",
+  "report": "[\"ad2155a931f8af962\",\"chat-confirm-instead\",[\"chat-confirm-instead\"],[\"docs/project/ai/ollama/01-models.md\",\"docs/project/ai/rag/01-query.md\",\"docs/project/backend/01-api-contract.md\",\"docs/project/overview/03-decisions.md\",\"docs/project/quality/02-test.md\",\"policy-chat-backend/.claude/rules/test/01-test.md\"]]"
+}

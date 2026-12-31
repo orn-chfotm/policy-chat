@@ -1,6 +1,6 @@
 # API 계약
 
-> 근거: 기술서 v6.0 §15, §16, §21, §22, §23 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-02, D-04, D-08, D-10, D-32
+> 근거: 기술서 v6.0 §15, §16, §21, §22, §23 · 변경: [overview/03-decisions](../overview/03-decisions.md) D-02, D-04, D-08, D-10, D-32, D-34, D-37
 
 기술서가 정한 것은 경로·용도·주요 계약까지다. 요청·응답 필드 전체, OpenAPI, 오류 계약은 **구현 단계에서 확정**한다. 이 문서에 없는 필드나 오류 코드를 정해진 것으로 간주하지 않는다.
 
@@ -36,7 +36,8 @@
 | `GET /api/jobs/{id}` | `QUEUED`/`RUNNING`/`VERIFYING`/`SUCCESS`/`FAILED`, 진행률 |
 | `GET /api/posts/{id}/indexing-jobs` | 글의 색인 Job 목록. 최근 것이 먼저 **(추가)** |
 | `POST /api/jobs/{id}/retry` | `FAILED` 색인 Job을 다시 `QUEUED`로. `202` **(추가)** |
-| `POST /api/chat/query` | 질문, 제한 history. 출처 포함 응답 또는 SSE |
+| `POST /api/chat/query` | 질문 응답. SSE. 4절, 5절 |
+| `GET /api/chat/posts/{postId}/files/{fileId}` | 채팅용 원본 파일. 발행 중인 글의 파일만 연다 **(추가)** |
 
 **(추가)**는 기술서 API 표에 없어 사용자 결정으로 더한 것이다. 경로는 초안이며 구현 전에 확정한다. 권한 관리 API는 대상 사용자가 없으므로 사용자 식별을 도입할 때 만든다.
 
@@ -117,6 +118,18 @@
 
 재시도도 게시판 행을 잠그고 3의 검사를 한다.
 
+### 채팅용 원본 파일 (D-37)
+
+| 상태 | 코드 | message | 조건 |
+|---|---|---|---|
+| 200 | - | - | PDF 원본. `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` |
+| 404 | `CHAT_FILE_NOT_FOUND` | 파일을 찾을 수 없습니다. 규정이 바뀌었을 수 있습니다. | 아래 경우 모두 |
+
+- 글이 없거나, 파일이 그 글의 것이 아니거나, 글이 그 게시판의 `activePostId`가 아니면 404다. 어느 경우인지 구별해 알려주지 않는다. 발행하지 않은 글이 있는지 알 수 없게 한다.
+- 활성 글인지는 요청마다 PostgreSQL로 확인한다. 답을 받은 뒤 같은 게시판에 다른 글이 발행되면 그 링크는 404가 된다.
+- 게시판 상태는 영향을 주지 않는다(D-13).
+- 화면은 새 탭에서 `<backend 주소>/api/chat/posts/{postId}/files/{fileId}#page=<pageStart>`를 연다. `#page`는 서버로 가지 않고 브라우저의 PDF 뷰어가 읽는다.
+
 ## 3. 내부 계약 (HTTP API 아님)
 
 업무와 AI를 한 프로젝트로 구현하므로 기술서의 내부 API는 프로세스 안의 호출로 바뀐다. 지켜야 할 검증 규칙은 그대로다.
@@ -127,47 +140,118 @@
 | `/internal/posts/{id}/chunks` | 승인 글 전체 청크 및 출처. 작업 소유권 검증 |
 | `/internal/jobs/{id}/ready` | 색인 건수·ID 검증·fence. 업무 영역이 발행 트랜잭션 수행 |
 | `/internal/search-scope` | 허용 boardId + activePostId 목록을 서버가 계산 |
-| `/internal/ai/chat` | 요청 ID, 제한 history 전달 |
+| `/internal/ai/chat` | 요청 ID 전달. 이전 대화는 넘기지 않는다(D-34) |
 
-## 4. 답변 응답
+## 4. 질문 응답
 
-`data`에 담기는 본문 예시(가상의 규정):
+### 요청
+
+```http
+POST /api/chat/query
+Content-Type: application/json
+Accept: text/event-stream, application/json
+
+{ "question": "휴가는 며칠 전에 신청하나요?", "selected": { "postId": 3, "chunkId": 25, "sourceOnly": false } }
+```
+
+| 필드 | 규칙 |
+|---|---|
+| `question` | 필수. 앞뒤 공백을 뺀 1~500자 |
+| `selected` | 되묻기나 확인에서 고른 청크. 처음 묻는 질문에는 넣지 않는다. 넣으면 `postId`, `chunkId` 모두 필수. `sourceOnly`는 고른 선택지의 값을 그대로 넣으며 없으면 false다. true면 모델을 부르지 않고 그 청크의 원문을 보인다 |
+
+- 이전 대화를 받는 필드는 없다.
+- `Content-Type`이 JSON이 아니면 415다.
+
+### 답변 본문
+
+SSE `result` 이벤트의 `data`다. `{ "data": ... }`로 감싸지 않는다. 아래는 가상의 규정이다.
 
 ```json
 {
-  "requestId": "REQ-100",
+  "requestId": "0b9f6c1e-5d0e-4a52-9a53-0c1c3b7f2a11",
   "status": "ANSWERED",
-  "answer": "연차휴가 신청은 사용 3일 전입니다. [S1]",
+  "answer": "연차휴가는 사용 3일 전까지 신청해야 합니다.",
+  "message": null,
   "citations": [
     {
-      "id": "S1",
-      "boardId": "B01",
-      "postId": "P003",
-      "chunkId": "C025",
-      "fileId": "F02",
-      "clause": "제25조",
-      "page": 12,
-      "effectiveFrom": "2026-01-01"
+      "id": "S1", "postId": 3, "chunkId": 25,
+      "title": "연차휴가", "categoryPath": ["휴가규정"], "clauseNo": "제25조",
+      "effectiveFrom": "2026-01-01",
+      "quotes": ["연차휴가를 사용하려는 직원은 사용 3일 전까지 신청하여야 한다."],
+      "files": [{ "fileId": 7, "name": "휴가규정.pdf", "pageStart": 12, "pageEnd": 13 }],
+      "content": null
     }
-  ]
+  ],
+  "choices": []
 }
 ```
 
-| 상태 | 의미 |
-|---|---|
-| `ANSWERED` | 근거 기반 답변 |
-| `NO_EVIDENCE` | 근거 부족. Qwen을 호출하지 않고 반환할 수 있다. 담당 부서 문의 안내 |
-| `CONFLICT` | 근거 상충. 추측하지 않고 담당 부서 문의 안내 |
+| `status` | `answer` | `message` | `citations` | `choices` |
+|---|---|---|---|---|
+| `ANSWERED` | 답. `sourceOnly`면 고정된 안내 문장 | null | 1개 이상 | 빈 목록 |
+| `NO_EVIDENCE` | null | 발행된 규정에서 답을 찾지 못했습니다. 담당 부서에 문의해주세요. | 빈 목록 | 빈 목록 |
+| `CONFLICT` | null | 규정의 내용이 서로 달라 답을 정할 수 없습니다. 아래 근거를 확인하고 담당 부서에 문의해주세요. | 2개 이상 | 빈 목록 |
+| `NEEDS_CLARIFICATION` | null | 어느 항목을 물으셨나요? 하나를 골라주세요. | 빈 목록 | 2~4개 |
+| `NEEDS_CONFIRMATION` | null | 질문하신 용어와 문서의 용어가 다릅니다. 문서에 있는 내용은 '당직 수당'입니다. 이 내용을 볼까요? | 빈 목록 | 1~4개 |
 
-- 유보 응답에 가짜 출처를 넣지 않는다.
-- 답변 원문은 영구 DB에 저장하지 않는다.
-- 명확화 질문을 돌려줄 때의 상태 값은 기술서에 없다(Q-10).
+`NEEDS_CONFIRMATION`의 작은따옴표 안에는 문서의 용어가 들어간다. 여러 개면 쉼표로 잇는다. `sourceOnly` 요청의 `answer`는 "질문에 대한 답이 아니라 문서의 '당직 수당' 원문입니다. 질문하신 내용에 해당하는지 확인해주세요."이며 작은따옴표 안에는 청크 제목이 들어간다.
+
+모델이 적은 대상을 질문이나 근거에서 찾지 못해 확인할 때의 `message`는 "질문하신 내용에 맞는 규정인지 확인이 필요합니다. 문서에 있는 내용은 '당직 수당'입니다. 이 내용을 볼까요?"다. 작은따옴표 안에는 선택지 청크의 제목이 들어간다. 여러 개면 쉼표로 잇고 같은 제목은 한 번만 쓴다.
+
+| 출처 필드 | 내용 |
+|---|---|
+| `clauseNo`, `effectiveFrom` | 없으면 null |
+| `quotes` | 근거 문장. 모델이 쓴 글이 아니라 청크 원문에서 잘라 낸 글이다. `sourceOnly`면 PDF 청크는 본문 전체 하나, 직접 작성한 청크는 빈 목록이다 |
+| `files` | PDF에서 만든 청크의 파일과 쪽. 화면은 `pageStart`쪽을 연다. 직접 작성한 청크는 빈 목록 |
+| `content` | 직접 작성한 청크의 본문 전체. PDF에서 만든 청크는 null |
+
+`choices`의 항목은 `{ "postId": 3, "chunkId": 25, "label": "휴가규정 > 연차휴가 · 제25조 · 12쪽", "sourceOnly": false }`다. `label`은 서버가 만든다([질문 응답](../ai/rag/01-query.md)). 고르면 `postId`, `chunkId`, `sourceOnly`를 `selected`에 넣어 원래 질문과 함께 보낸다. `sourceOnly`는 `NEEDS_CONFIRMATION`에서만 true다.
+
+- `answer`는 일반 텍스트다. `[S1]` 같은 출처 표시를 넣지 않고 출처는 `citations`로 보인다.
+- `requestId`는 서버가 만들며 로그에서 요청을 찾는 데만 쓴다. 질문, 답변, 근거는 로그와 DB에 남기지 않는다.
+
+### 오류
+
+| 상태 | 코드 | message | 조건 |
+|---|---|---|---|
+| 400 | `INVALID_INPUT` | 기존 문구 | 질문이 비었거나 500자를 넘음, `selected`의 값이 빠짐 |
+| 409 | `CHAT_SELECTION_EXPIRED` | 그 사이 규정이 바뀌었습니다. 다시 질문해주세요. | 고른 청크가 없거나, 활성 글이 아니거나, 시행일 조건에 맞지 않음 |
+| 503 | `CHAT_BUSY` | 질문이 많아 지금은 답할 수 없습니다. 잠시 후 다시 시도해주세요. | 대기열이 찼거나 대기 제한 시간을 넘김 |
+| 504 | `CHAT_TIMEOUT` | 답변을 만드는 데 시간이 너무 오래 걸립니다. 잠시 후 다시 시도해주세요. | 모델 호출이 제한 시간을 넘김 |
+| 503 | `CHAT_UNAVAILABLE` | 지금은 답변할 수 없습니다. 잠시 후 다시 시도해주세요. | ES나 Ollama에 연결할 수 없거나 5xx |
+| 500 | `INTERNAL_ERROR` | 기존 문구 | 그 밖의 오류 |
+
+- 스트림을 열기 전에 확인한 오류(입력값, 고른 청크의 활성 여부, 대기열이 참)는 위 HTTP 상태와 `FailResponse`로 응답한다. 스트림을 연 뒤에는 HTTP 상태를 바꿀 수 없으므로 `error` 이벤트에 같은 `FailResponse`를 담는다. 화면은 두 경우를 `code`로 똑같이 처리한다.
+- 유보, 상충, 되묻기, 확인은 오류가 아니다.
 
 ## 5. SSE
 
-- POST SSE이므로 클라이언트는 `fetch` + `ReadableStream`을 쓴다.
-- MVP는 검증이 끝난 최종 답변(final)을 반환한다. 필요하면 meta/progress event를 추가한다.
-- 취소하면 AI upstream 호출도 중단한다.
+```text
+event: progress
+data: {"stage":"QUEUED"}
+
+: ping
+
+event: progress
+data: {"stage":"GENERATING"}
+
+event: progress
+data: {"stage":"VERIFYING"}
+
+event: result
+data: {"requestId":"...","status":"ANSWERED", ...}
+```
+
+| 이벤트 | data | 횟수 |
+|---|---|---|
+| `progress` | `stage`: `QUEUED`(차례를 기다림), `GENERATING`(검색과 답변 생성), `VERIFYING`(검증) | 단계가 바뀔 때. 빠지는 단계가 있을 수 있다 |
+| `result` | 4절의 답변 본문 | `error`와 합쳐 한 번. 보낸 뒤 연결을 닫는다 |
+| `error` | `FailResponse` | 위와 같다 |
+
+- 모델이 만드는 중인 글은 보내지 않는다. 검증에서 버려질 답이 화면에 먼저 보이지 않게 한다.
+- 서버는 3초마다 주석(`: ping`)을 보낸다. 쓰기에 실패하면 끊긴 것으로 보고 대기열에서 빼거나 모델 호출을 끊는다. 취소 API는 없고 화면이 요청을 끊으면(`AbortController`) 취소다. 서버는 다음 ping 때 알아챈다.
+- 화면은 `fetch`와 `ReadableStream`으로 읽는다. `EventSource`는 POST를 보낼 수 없다. `result`나 `error` 없이 연결이 끝나면 연결 오류로 보고 다시 보낼 수 있게 한다.
+- 응답에 `Cache-Control: no-store`와 `X-Accel-Buffering: no`를 넣는다. nginx가 이벤트를 모아 두지 않게 한다.
 
 ## 6. 외부 엔진 호출
 

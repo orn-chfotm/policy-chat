@@ -48,6 +48,43 @@ class OpenApiTest extends ApiTest {
     }
 
     @Test
+    void documentsChatApis() throws Exception {
+        String fail = "#/components/schemas/FailResponse";
+        String query = "$.paths['/api/chat/query'].post";
+        String file = "$.paths['/api/chat/posts/{postId}/files/{fileId}'].get";
+        var docs = getJson("/v3/api-docs").andExpect(status().isOk())
+                .andExpect(jsonPath(query + ".summary").isNotEmpty())
+                .andExpect(jsonPath(query + ".requestBody.required").value(true))
+                .andExpect(jsonPath(query + ".responses['200'].content['text/event-stream']").exists())
+                .andExpect(jsonPath(file + ".summary").isNotEmpty())
+                .andExpect(jsonPath(file + ".responses['200'].content['application/pdf']").exists())
+                .andExpect(jsonPath(file + ".responses['404'].description")
+                        .value(org.hamcrest.Matchers.containsString("CHAT_FILE_NOT_FOUND")));
+        // SSE의 이벤트 형식은 설명으로 적는다
+        assertThat(ApiTest.<String>read(docs, query + ".description"))
+                .contains("progress", "result", "error", "QUEUED", "GENERATING", "VERIFYING", ": ping",
+                        "CHAT_BUSY", "CHAT_TIMEOUT", "CHAT_UNAVAILABLE");
+        Map<String, Object> responses = read(docs, query + ".responses");
+        assertThat(responses).containsKeys("400", "409", "415", "503", "500");
+        for (String code : List.of("400", "409", "415", "503")) {
+            docs.andExpect(jsonPath(query + ".responses['" + code + "'].content['application/json'].schema.$ref")
+                    .value(fail));
+        }
+        assertThat(responses.get("400").toString()).contains("INVALID_INPUT");
+        assertThat(responses.get("409").toString()).contains("CHAT_SELECTION_EXPIRED");
+        assertThat(responses.get("503").toString()).contains("CHAT_BUSY", "CHAT_UNAVAILABLE");
+        assertThat(ApiTest.<Object>read(docs, file + ".responses['404'].content").toString()).contains(fail);
+    }
+
+    @Test
+    void documentsOptionalSourceOnly() throws Exception {
+        var docs = getJson("/v3/api-docs").andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.Selected.properties.sourceOnly.type").value("boolean"));
+        assertThat(ApiTest.<Object>read(docs, "$.components.schemas.Selected").toString())
+                .doesNotContain("required=[postId, chunkId, sourceOnly]");
+    }
+
+    @Test
     void wrapsUnknownPathAndMethod() throws Exception {
         getJson("/api/none").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
         putJson("{}", "/api/boards").andExpect(status().isMethodNotAllowed())

@@ -8,12 +8,14 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -53,6 +55,11 @@ public class GlobalExceptionHandler {
         return respond(SystemExceptionCode.FILE_SIZE_EXCEEDED, List.of(), e);
     }
 
+    /** 클라이언트가 끊은 비동기 연결의 알림이다. 응답을 보낼 곳이 없고 서버 오류도 아니라 아무것도 하지 않는다. */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleDisconnected() {
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<FailResponse> handleOther(Exception e) {
         return respond(e instanceof ErrorResponse response ? toCode(response) : SystemExceptionCode.INTERNAL_ERROR,
@@ -72,14 +79,16 @@ public class GlobalExceptionHandler {
 
     // 4xx는 예외 message를 남기지 않는다. 요청 본문(규정 내용)이 들어 있을 수 있다
     private ResponseEntity<FailResponse> respond(ExceptionCode code, List<FailResponse.Detail> details, Exception e) {
-        if (code.getStatus().is5xxServerError()) {
+        if (code.getStatus().is5xxServerError() && !code.isRoutineRejection()) {
             log.error("request failed: {}", code.getCode(), e);
         } else if (code.getStatus() == HttpStatus.NOT_FOUND) {
             log.info("request rejected: {}", code.getCode());
         } else {
             log.warn("request rejected: {} ({})", code.getCode(), e.getClass().getSimpleName());
         }
+        // Accept가 text/event-stream뿐인 요청도 실패는 JSON으로 받는다
         return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(new FailResponse(code.getCode(), code.getMessage(), details));
     }
 }

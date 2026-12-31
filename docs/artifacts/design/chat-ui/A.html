@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A안. 대화 흐름형</title>
+<style>
+:root{--fg:#1d2939;--primary:#1f5fe0;--muted:#f5f7fb;--mfg:#596577;--accent:#eaf1fe;--afg:#1b4fc0;--border:#dfe5ee;--input:#cfd7e3;--sec:#eef2f8;--red:#b42318}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:var(--muted);color:var(--fg);font-size:15px;line-height:1.6;height:100vh;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer}button:disabled{cursor:default}
+.tool{background:#111827;color:#cbd5e1;font-size:12px;padding:6px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.tool b{color:#fff;margin-right:6px}.tool button{background:none;border:1px solid #374151;color:#cbd5e1;border-radius:4px;padding:1px 7px}.tool button.on{background:#fff;color:#111827}
+header{background:#fff;border-bottom:1px solid var(--border);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{font-size:16px}header span{font-size:13px;color:var(--mfg)}
+#scroll{flex:1;overflow:auto}
+.col{max-width:760px;margin:0 auto;padding:20px 16px;position:relative}
+.q{display:flex;justify-content:flex-end;margin:22px 0 10px}.q div{background:var(--primary);color:#fff;border-radius:16px 16px 4px 16px;padding:9px 15px;max-width:80%}
+.a{background:#fff;border:1px solid var(--border);border-radius:4px 16px 16px 16px;padding:16px 18px;max-width:92%}
+.ans{font-size:17px;font-weight:600}
+.ev{margin-top:12px;border:1px solid var(--border);border-left:3px solid var(--primary);border-radius:8px;padding:11px 14px;background:#fbfcfe}
+.ev .meta{font-size:12.5px;color:var(--mfg)}.ev .tt{font-weight:600;font-size:14px}
+.ev blockquote{margin:7px 0;white-space:pre-line}
+mark{background:#dce8fd;color:inherit;padding:0 2px}
+.pdf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px dashed var(--border);padding-top:8px;font-size:14px}
+.pdf a{background:var(--accent);color:var(--afg);text-decoration:none;font-weight:600;border-radius:6px;padding:5px 11px}
+.note{font-size:12.5px;color:var(--mfg);margin-top:10px}
+.tag{display:inline-block;font-size:12px;font-weight:700;background:var(--sec);color:#344054;border-radius:20px;padding:2px 10px;margin-bottom:8px}
+.a.hold{background:#f8fafc;border-style:dashed;border-color:#b9c4d4}
+.a.conf{border-color:#8b9fd6}.a.conf .tag{background:#e8eafc;color:#3538a0}
+.a.late{background:#fffaf0;border-color:#f2d08a}.a.late .tag{background:#fdeecb;color:#8a5300}
+.a.fail{background:#fff6f5;border-color:#f0b4ae}.a.fail .tag{background:#fde3e1;color:var(--red)}
+.btn{border:1px solid var(--input);background:#fff;border-radius:6px;padding:5px 13px;margin-top:11px;font-weight:600;font-size:14px}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--input);border-radius:8px;padding:10px 13px;margin-top:8px;color:var(--fg)}
+.opt:not(:disabled):hover{border-color:var(--primary);background:var(--accent)}
+.opt small{display:block;color:var(--mfg);font-size:12.5px}.opt b{font-size:14px}
+.opt:disabled{opacity:.5}.opt.sel{opacity:1;border:2px solid var(--primary);background:var(--accent)}
+.wait{display:flex;gap:12px;align-items:flex-start}
+.spin{width:22px;height:22px;border:3px solid var(--accent);border-top-color:var(--primary);border-radius:50%;animation:r 1s linear infinite;flex:none;margin-top:3px}
+@keyframes r{to{transform:rotate(360deg)}}
+.steps{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.steps i{font-style:normal;font-size:12.5px;border-radius:20px;padding:2px 11px;background:var(--sec);color:var(--mfg)}
+.steps i.now{background:var(--primary);color:#fff;font-weight:700}.steps i.done{background:var(--accent);color:var(--afg)}
+.hello{text-align:center;margin-top:9vh}.hello h2{font-size:23px}.hello p{color:var(--mfg);margin:6px 0 18px}
+.how{background:#fff;border:1px solid var(--border);border-radius:12px;text-align:left;padding:15px 18px;max-width:520px;margin:0 auto 14px}
+.ex{display:block;margin:6px auto;border:1px solid var(--input);background:#fff;border-radius:20px;padding:5px 15px;font-size:14px}
+footer{background:#fff;border-top:1px solid var(--border);padding:10px 16px 12px}
+.inbox{max-width:728px;margin:0 auto}
+.row{display:flex;gap:8px}
+textarea{flex:1;font:inherit;border:1px solid var(--input);border-radius:10px;padding:9px 13px;resize:none;height:44px}
+textarea:disabled{background:var(--sec)}
+.send{background:var(--primary);color:#fff;border:0;border-radius:10px;padding:0 20px;font-weight:700}
+.send.stop{background:#fff;color:var(--fg);border:1px solid var(--input)}
+.hint{font-size:12.5px;color:var(--mfg);margin-top:5px}
+.phone{position:fixed;inset:0;background:rgba(15,23,42,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:9}
+.phone iframe{width:390px;height:min(780px,86vh);border:8px solid #111;border-radius:30px;background:#fff}
+@media(max-width:600px){.a{max-width:100%}.q div{max-width:90%}header span{display:none}.col{padding:12px 10px}}
+body.embed .tool{display:none}
+</style>
+</head>
+<body>
+<div class="tool" id="tool"></div>
+<header><h1>사내 규정 챗봇</h1><span>질문 하나마다 따로 답합니다. 앞 대화는 기억하지 않습니다.</span></header>
+<div id="scroll"><div class="col" id="col"></div></div>
+<footer><div class="inbox">
+  <div class="row"><textarea id="inp" aria-label="질문"></textarea><button class="send" id="send">보내기</button></div>
+  <div class="hint" id="hint"></div>
+</div></footer>
+<div class="phone" id="phone"><button class="btn" id="pclose">닫기</button><iframe id="frame" title="휴대폰 폭 미리보기"></iframe></div>
+<script>
+const STATES=[["start","첫 화면"],["queued","대기"],["gen","생성 중"],["verify","검증 중"],["cancel","취소됨"],["pdf","PDF 근거"],["manual","직접 작성 근거"],["none","근거 없음"],["conflict","근거 상충"],["clarify","되묻기"],["chosen","고른 뒤"],["changed","규정 변경"],["timeout","대기 초과"],["error","장애"]];
+const Q={pdf:"방문객 주차권은 하루에 몇 장까지 발급받을 수 있나요?",manual:"회의실을 예약하고 안 쓰면 어떻게 되나요?",none:"옥상 텃밭에 반려동물을 데려갈 수 있나요?",conflict:"대여한 업무용 카메라는 며칠 안에 반납해야 하나요?",clarify:"공용 자전거 이용 시간이 어떻게 되나요?"};
+const OPTS=[["자전거 운영 > 이용 시간","제5조","PDF 3쪽","“본관 거치대의 자전거는 평일 08시부터 …”"],["자전거 운영 > 이용 시간","제5조","PDF 7쪽","“연구동 거치대의 자전거는 평일 09시부터 …”"],["자전거 운영 > 야간 이용 신청","제9조","직접 작성",""]];
+const $=id=>document.getElementById(id);
+let state=location.hash.slice(1)||"pdf",pick=1,typed="",timers=[],sec=0;
+if(!STATES.some(s=>s[0]===state))state="pdf";
+if(location.search.includes("m=1"))document.body.classList.add("embed");
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const busy=()=>["queued","gen","verify"].includes(state);
+const qb=t=>`<div class="q"><div>${t}</div></div>`;
+const pdfEv=(t,m,quote,page)=>`<div class="ev"><div class="tt">${t}</div><div class="meta">${m}</div><blockquote><mark>${quote}</mark></blockquote><div class="pdf"><span>원본 ${page}쪽을 확인하세요</span><a href="#" data-pdf="${page}">PDF ${page}쪽 열기 (새 탭)</a></div></div>`;
+const manEv=()=>`<div class="ev"><div class="tt">회의실 이용 > 예약 취소와 미사용</div><div class="meta">제7조 · 시행 2026-03-01 · 직접 작성한 규정</div><blockquote>① 예약자는 사용하지 않게 된 회의실을 시작 30분 전까지 취소한다.
+② <mark>시작 후 15분이 지나도록 입실하지 않으면 예약은 자동으로 취소된다.</mark>
+③ 한 달에 세 번 이상 자동 취소된 사람은 다음 달 첫 주 예약이 제한된다.</blockquote></div>`;
+const VERIFY='<div class="note">답과 아래 원문이 질문에 맞는지 직접 확인하세요.</div>';
+const ansPdf=()=>`<div class="a"><div class="ans">방문객 주차권은 부서별로 하루 3장까지 발급받을 수 있습니다.</div>${pdfEv("주차 관리 > 방문객 주차권 발급","제12조 · 4쪽 · 시행 2026-01-01","방문객 주차권은 부서별로 1일 3장 이내에서 발급한다.",4)}${VERIFY}</div>`;
+const ansMan=()=>`<div class="a"><div class="ans">시작 후 15분 안에 입실하지 않으면 예약이 자동 취소됩니다.</div>${manEv()}${VERIFY}</div>`;
+function opts(sel){return `<div class="a"><span class="tag">어느 규정인지 골라 주세요</span><div>같은 질문에 해당하는 항목이 여러 개이고 내용이 서로 다릅니다.</div>${OPTS.map((o,i)=>`<button class="opt${sel===i?" sel":""}" data-pick="${i}" ${sel===null?"":"disabled"}><b>${o[0]}</b><small>${o[1]} · ${o[2]}${sel===i?" · 선택함":""}</small>${o[3]?`<small>${o[3]}</small>`:""}</button>`).join("")}</div>`}
+function waiting(){
+ const i=state==="queued"?0:state==="gen"?1:2;
+ const title=["앞 순서를 기다리고 있어요 (앞에 2건)","답변을 만들고 있어요","답을 근거 원문과 대조하고 있어요"][i];
+ return `<div class="a" style="min-width:70%" role="status"><div class="wait"><div class="spin"></div><div><b>${title}</b><div class="note" style="margin:0"><span id="sec">${sec}</span>초 지남 · 30초 넘게 걸릴 수 있어요. 창을 닫으면 질문이 취소됩니다.</div><div class="steps">${["대기","답변 생성","근거 검증"].map((n,k)=>`<i class="${k<i?"done":k===i?"now":""}">${n}</i>`).join("")}</div><button class="btn" data-act="cancel">취소</button></div></div></div>`;
+}
+function body(){
+ const qv=typed?esc(typed):null;
+ switch(state){
+  case"pdf":return qb(qv||Q.pdf)+ansPdf();
+  case"manual":return qb(qv||Q.manual)+ansMan();
+  case"queued":case"gen":case"verify":return qb(qv||Q.pdf)+waiting();
+  case"cancel":return qb(qv||Q.pdf)+`<div class="a hold"><span class="tag">취소함</span><div>질문을 취소했습니다. 답은 만들지 않았습니다.</div><button class="btn" data-act="retry">같은 질문 다시 보내기</button></div>`;
+  case"none":return qb(qv||Q.none)+`<div class="a hold"><span class="tag">답변 보류</span><div class="ans">규정에서 근거를 찾지 못해 답하지 않았습니다.</div><div>추측해서 안내하지 않습니다. 담당 부서에 문의해 주세요.</div><div class="note">대상이나 상황을 더 적어 새로 질문하면 찾을 수도 있습니다.</div></div>`;
+  case"conflict":return qb(qv||Q.conflict)+`<div class="a conf"><span class="tag">⇄ 근거가 서로 다름</span><div class="ans">두 규정의 반납 기한이 달라 하나로 답하지 않았습니다.</div><div>어느 쪽을 적용할지는 담당 부서에 확인해 주세요.</div>${pdfEv("장비 대여 > 반납","제6조 · 2쪽 · 시행 2025-07-01","대여 장비는 대여일부터 5일 이내에 반납하여야 한다.",2)}${pdfEv("촬영 장비 관리 > 대여 기간","제4조 · 9쪽 · 시행 2026-02-01","카메라의 대여 기간은 7일로 한다.",9)}</div>`;
+  case"clarify":return qb(Q.clarify)+opts(null);
+  case"chosen":return qb(Q.clarify)+opts(pick)+qb(`${Q.clarify}<br><small>고른 항목: ${OPTS[pick][0]} · ${OPTS[pick][2]}</small>`)+`<div class="a"><div class="ans">${["본관 거치대는 평일 08시부터 19시까지","연구동 거치대는 평일 09시부터 18시까지","야간에는 신청한 사람만 22시까지"][pick]} 이용할 수 있습니다.</div>${pick<2?pdfEv(OPTS[pick][0],`제5조 · ${[3,7][pick]}쪽 · 시행 2026-04-01`,["본관 거치대의 자전거는 평일 08시부터 19시까지 이용한다.","연구동 거치대의 자전거는 평일 09시부터 18시까지 이용한다."][pick],[3,7][pick]):`<div class="ev"><div class="tt">${OPTS[2][0]}</div><div class="meta">제9조 · 시행 2026-04-01 · 직접 작성한 규정</div><blockquote><mark>야간 이용을 신청한 사람은 22시까지 이용할 수 있다.</mark></blockquote></div>`}${VERIFY}</div>`;
+  case"changed":return qb(qv||Q.clarify)+`<div class="a hold"><span class="tag">규정이 바뀜</span><div>선택하는 사이에 규정이 바뀌어 답하지 않았습니다. 같은 내용을 다시 질문해 주세요.</div><button class="btn" data-act="retry">다시 질문하기</button></div>`;
+  case"timeout":return qb(qv||Q.pdf)+`<div class="a late"><span class="tag">지금 질문이 많음</span><div class="ans">순서를 기다리는 시간이 초과됐습니다.</div><div>잠시 후 다시 시도해 주세요. 규정에 답이 없다는 뜻은 아닙니다.</div><button class="btn" data-act="retry">다시 시도</button></div>`;
+  case"error":return qb(qv||Q.pdf)+`<div class="a fail" role="alert"><span class="tag">! 오류</span><div class="ans">서버에 연결하지 못했습니다.</div><div>네트워크를 확인하고 다시 시도해 주세요. 계속되면 관리자에게 알려 주세요.</div><button class="btn" data-act="retry">다시 시도</button></div>`;
+ }
+ return "";
+}
+function render(){
+ $("tool").innerHTML="<b>시안 상태</b>"+STATES.map(s=>`<button data-state="${s[0]}" class="${s[0]===state?"on":""}">${s[1]}</button>`).join("")+'<button data-act="phone">휴대폰 폭 보기</button>';
+ if(state==="start"){
+  $("col").innerHTML=`<div class="hello"><h2>사내 규정을 물어보세요</h2><p>발행된 규정에서 근거를 찾아 원문과 함께 답합니다.</p><div class="how"><b>한 문장에 다 담아 주세요</b><br>이어서 묻는 말은 알아듣지 못합니다.<br><span style="color:var(--mfg)">“그럼 연구동은요?”</span> 대신 <b>“연구동 공용 자전거는 몇 시까지 탈 수 있나요?”</b></div>${[Q.pdf,Q.manual,Q.clarify].map(q=>`<button class="ex" data-ex="${q}">${q}</button>`).join("")}</div>`;
+ }else{
+  const prev=state==="manual"?qb(Q.pdf)+ansPdf():qb(Q.manual)+ansMan();
+  $("col").innerHTML=prev+`<div id="cur">${body()}</div>`;
+ }
+ const b=busy();
+ $("inp").disabled=b;
+ $("inp").placeholder=b?"답이 올 때까지 다음 질문을 보낼 수 없습니다":state==="start"?"대상과 상황을 넣어 질문하세요":"새 질문을 완전한 문장으로 적어 주세요";
+ $("send").textContent=b?"취소":"보내기";$("send").className="send"+(b?" stop":"");
+ $("hint").textContent="앞 질문은 이어지지 않습니다. “그건”, “거기는” 대신 무엇인지 적어 주세요. 새로고침하면 대화가 사라집니다.";
+ const sc=$("scroll"),c=$("cur");sc.scrollTop=c?Math.min(c.offsetTop-12,sc.scrollHeight):0;
+}
+function go(s){timers.forEach(clearTimeout);timers=[];if(s==="queued"||(s==="gen"&&state!=="queued"))sec=s==="queued"?12:24;state=s;render()}
+function run(start,end){go(start);if(start==="queued")timers.push(setTimeout(()=>{state="gen";render();later(end)},2500));else later(end)}
+function later(end){timers.push(setTimeout(()=>{state="verify";render()},2500));timers.push(setTimeout(()=>go(end),4000))}
+setInterval(()=>{if(busy()){sec++;const e=$("sec");if(e)e.textContent=sec}},1000);
+document.addEventListener("click",e=>{
+ const t=e.target.closest("button,a");if(!t)return;const d=t.dataset;
+ if(d.pdf){e.preventDefault();alert("실제 화면에서는 새 탭에서 전체 PDF의 "+d.pdf+"쪽이 열립니다.")}
+ else if(d.state){typed="";go(d.state)}
+ else if(d.pick){pick=+d.pick;run("gen","chosen")}
+ else if(d.ex){$("inp").value=d.ex;$("inp").focus()}
+ else if(d.act==="cancel")go("cancel");
+ else if(d.act==="retry")run("queued","pdf");
+ else if(d.act==="phone"){$("frame").src=location.href.split("#")[0].split("?")[0]+"?m=1#"+state;$("phone").style.display="flex"}
+ else if(t.id==="pclose")$("phone").style.display="none";
+ else if(t.id==="send"){if(busy())return go("cancel");const v=$("inp").value.trim();if(!v)return;typed=v;$("inp").value="";run("queued","pdf")}
+});
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("send").click()}});
+sec=18;render();
+</script>
+</body>
+</html>

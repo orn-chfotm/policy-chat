@@ -47,14 +47,17 @@ public enum PostExceptionCode implements ExceptionCode {
 | 단건 결과 없음 | 404 |
 | 사용자 API의 수정·삭제 대상 없음(영향 행 0건 포함). `<DOMAIN>_UPDATE_FAILED`, `<DOMAIN>_DELETE_FAILED` ([Repository](../persistence/01-repository.md) 6절) | 404 |
 | 현재 상태와 충돌(중복 발행, DRAFT 아님, 동시 편집) | 409 |
+| 과부하, 외부 시스템 연결 실패 | 503 |
+| 외부 시스템 제한 시간 초과 | 504 |
 | 서버 오류 | 500 |
 
-근거 없음(`NO_EVIDENCE`)과 상충(`CONFLICT`)은 오류가 아니라 200 응답의 `status` 값이다.
+근거 없음(`NO_EVIDENCE`), 상충(`CONFLICT`), 되묻기(`NEEDS_CLARIFICATION`), 확인(`NEEDS_CONFIRMATION`)은 오류가 아니라 답변 본문의 `status` 값이다.
 
 ## 4. 처리
 1. `GlobalExceptionHandler` 한 곳에서 `FailResponse`로 바꾼다. Controller에 try-catch를 두지 않는다.
 2. 검증 실패는 400 `INVALID_INPUT` + 필드별 `details`다. 타입 변환 실패의 문구는 "형식이 올바르지 않습니다."로 고정한다.
 3. 예상하지 못한 예외는 500 `INTERNAL_ERROR`와 고정 문구로 응답한다. 내부 예외 message를 노출하지 않는다.
-4. 로그는 핸들러에서 한 번만 남긴다: 5xx는 ERROR(stack trace), 404는 INFO, 나머지 4xx는 WARN.
+4. 로그는 핸들러에서 한 번만 남긴다: 5xx는 ERROR(stack trace), 404는 INFO, 나머지 4xx는 WARN. 단, 혼잡(`CHAT_BUSY`)은 정상적인 거절이므로 WARN이고 stack trace를 남기지 않는다.
 5. 단건 없음은 404, 목록 0건은 200과 빈 목록이다.
 6. Worker의 오류는 이 핸들러를 거치지 않는다. Job에 실패를 기록한다([연동](../integration/01-external-port.md)).
+7. SSE를 연 뒤의 오류는 이 핸들러를 거치지 않는다. `chat`이 같은 코드의 `FailResponse`를 `error` 이벤트로 보내고 같은 기준으로 로그를 남긴다.

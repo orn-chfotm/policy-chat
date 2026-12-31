@@ -4,3 +4,4 @@
 
 ## 규칙 (`.claude/rules/`)
 - [01-stack-and-structure.md](.claude/rules/01-stack-and-structure.md) — 스택, 구조, 요청, 표시 규칙
+- [02-module-contract.md](.claude/rules/02-module-contract.md) — 공통 모듈의 고정된 HTML 구조, class, 상태 값, 이벤트, mount

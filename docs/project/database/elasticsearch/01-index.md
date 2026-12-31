@@ -21,7 +21,7 @@
 | `clauseNo` | keyword. 조항 번호 |
 | `fileId` | keyword. 출처 PDF의 파일 id 배열. 직접 입력만 있으면 비운다 |
 | `sourceAnchor` | 출처 목록. 저장만 하고 검색하지 않는다 |
-| `relations` | 연관 청크 목록. 저장만 한다. 문맥 확장을 ES와 PostgreSQL 중 어디서 조회할지는 미결이다(Q-16) |
+| `relations` | 연관 청크 목록. 저장만 한다. 문맥 확장 때 이 값으로 관련 청크를 ES에서 찾는다(D-35) |
 | `effectiveFrom`, `effectiveTo` | date, 옵션. 종료일은 exclusive, 미지정 허용 |
 | `embedding` | dense_vector(1024), cosine. BGE-M3 API의 실제 차원과 고정 모델 profile 검증 |
 

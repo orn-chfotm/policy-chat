@@ -14,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** 용어 비교(D-38). 규정과 질문은 지어낸 내용이다. */
 class TermComparatorTest {
@@ -125,7 +126,7 @@ class TermComparatorTest {
     void 청크에서_경계를_사이에_둔_낱말은_붙이지_않는다(String boundary, ChunkDocument chunk) {
         Comparison result = compare("화분받침은 어디에 두나요?", List.of("화분받침"), List.of("화분받침"), chunk);
 
-        assertThat(result.outcome()).isEqualTo(Outcome.INVALID);
+        assertThat(result.outcome()).isEqualTo(Outcome.NOT_FOUND);
     }
 
     @Test
@@ -141,7 +142,7 @@ class TermComparatorTest {
         Comparison result = compare("화분, 받침은 어디에 두나요?", List.of("화분받침"), List.of("화분받침"),
                 doc(1, "창고", "화분받침은 안에 둔다."));
 
-        assertThat(result.outcome()).isEqualTo(Outcome.INVALID);
+        assertThat(result.outcome()).isEqualTo(Outcome.NOT_FOUND);
     }
 
     @Test
@@ -213,7 +214,7 @@ class TermComparatorTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
             "수도 | 기숙사의 수도 요금은 얼마인가요?        | 요금   | 기숙사의 요금은 바꿀 수 있다.",
-            "전과 | 직원의 전과 기록은 누가 보관하나요?     | 기록   | 직원의 기록은 3일 전까지 낸다.",
+            "전과 | 직원의 전과 기록은 누가 보관하나요?     | 기록   | 직원의 기록은 3일 전까지 보관한다.",
             "안과 | 사내 검진에서 안과 진료비는 얼마인가요? | 진료비 | 사내 검진에서 진료비는 5일 안에 청구한다.",
             "시도 | 신규 사업의 시도 횟수는 몇 번인가요?    | 횟수   | 신규 사업의 횟수는 종료 시 정한다."
     })
@@ -224,7 +225,7 @@ class TermComparatorTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
             "수도 | 기숙사의 수도 요금은 얼마인가요?        | 요금   | 기숙사의 수도 요금은 바꿀 수 있다.",
-            "전과 | 직원의 전과 기록은 누가 보관하나요?     | 기록   | 직원의 전과 기록은 3일 전까지 낸다.",
+            "전과 | 직원의 전과 기록은 누가 보관하나요?     | 기록   | 직원의 전과 기록은 3일 전까지 보관한다.",
             "안과 | 사내 검진에서 안과 진료비는 얼마인가요? | 진료비 | 사내 검진에서 안과 진료비는 5일 안에 청구한다.",
             "시도 | 신규 사업의 시도 횟수는 몇 번인가요?    | 횟수   | 신규 사업의 시도 횟수는 종료 시 정한다."
     })
@@ -274,7 +275,6 @@ class TermComparatorTest {
             "기간은   | 수습의 기간은 얼마나 되나요?           | 수습   | 수습은 3개월이다.",
             "기한은   | 정산의 기한은 며칠인가요?              | 정산   | 정산은 5일 안에 한다.",
             "지급하는 | 회사가 지급하는 식대는 얼마인가요?      | 식대   | 회사의 식대는 8,000원이다.",
-            "적용되는 | 출장에 적용되는 숙박비는 얼마인가요?    | 숙박비 | 출장 숙박비는 60,000원이다.",
             "지원받는 | 신입이 지원받는 교재는 무엇인가요?      | 교재   | 신입 교재는 총무팀이 준다."
     })
     void 값을_묻는_일반_낱말과_동사_활용_때문에_확인하지_않는다(String word, String question, String target,
@@ -344,7 +344,7 @@ class TermComparatorTest {
         assertThat(result.outcome()).isEqualTo(Outcome.SAME);
     }
 
-    // ---- 1단계: 모델이 적은 대상의 형식과 원문 ----
+    // ---- 1단계: 모델이 적은 대상의 형식. 2단계: 원문 ----
 
     static Stream<Arguments> invalidTargets() {
         return Stream.of(
@@ -354,6 +354,26 @@ class TermComparatorTest {
                 Arguments.of(List.of("  "), List.of("보관함")),
                 Arguments.of(List.of("?"), List.of("보관함")),
                 Arguments.of(List.of("보관함"), List.of("보관함", " ")),
+                // 원문에 없는 값이 함께 있어도 빈 값이 먼저다
+                Arguments.of(List.of("우산", ""), List.of("보관함")),
+                Arguments.of(List.of("우산"), List.of("보관함", " ")),
+                Arguments.of(List.of("?"), List.of("우산")),
+                Arguments.of(List.of("우산"), List.of()),
+                Arguments.of(List.of(), List.of("우산")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidTargets")
+    void 대상이_비었거나_빈_값이_있으면_유보한다(List<String> questionTarget, List<String> evidenceTarget) {
+        Comparison result = compare("보관함은 언제까지 신청하나요?", questionTarget, evidenceTarget,
+                doc(1, "보관함", "보관함은 사용 3일 전까지 신청한다."));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.INVALID);
+        assertThat(result.documentTerms()).isEmpty();
+    }
+
+    static Stream<Arguments> missingTargets() {
+        return Stream.of(
                 Arguments.of(List.of("보관함", "우산"), List.of("보관함")),
                 Arguments.of(List.of("보관함"), List.of("보관함", "우산")),
                 Arguments.of(List.of("보관"), List.of("보관함")),
@@ -361,13 +381,128 @@ class TermComparatorTest {
     }
 
     @ParameterizedTest
-    @MethodSource("invalidTargets")
-    void 대상이_비었거나_원문에_없으면_유보한다(List<String> questionTarget, List<String> evidenceTarget) {
+    @MethodSource("missingTargets")
+    void 대상이_원문에_없으면_찾지_못한_것이다(List<String> questionTarget, List<String> evidenceTarget) {
         Comparison result = compare("보관함은 언제까지 신청하나요?", questionTarget, evidenceTarget,
                 doc(1, "보관함", "보관함은 사용 3일 전까지 신청한다."));
 
-        assertThat(result.outcome()).isEqualTo(Outcome.INVALID);
+        assertThat(result.outcome()).isEqualTo(Outcome.NOT_FOUND);
         assertThat(result.documentTerms()).isEmpty();
+    }
+
+    // ---- 하다·되다·받다를 뗀 명사 ----
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "신청해야 | 식권은 언제까지 신청해야 하나요? | 신청 | 식권은 매월 5일까지 신청 가능.",
+            "신청하면 | 식권을 신청하면 언제 나오나요?   | 신청 | 식권은 신청 다음 날 나온다.",
+            "교환받나요 | 식권은 어디에서 교환받나요?     | 교환 | 식권 교환 장소는 매점이다.",
+            "환불되나요 | 식권은 어떻게 환불되나요?       | 환불 | 식권 환불 창구는 총무팀이다."
+    })
+    void 질문의_활용을_뗀_명사는_같은_낱말이다(String word, String question, String target, String content) {
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "교환받는 | 식권은 매점에서 교환받는다.",
+            "교환하여 | 식권은 매점에서 교환하여 쓴다.",
+            "교환되는 | 식권은 매점에서 교환되는 물품이다."
+    })
+    void 청크의_활용을_뗀_명사도_같은_낱말이다(String word, String content) {
+        Comparison result = compare("식권 교환은 어디에서 하나요?", List.of("교환"), List.of("교환"),
+                doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @Test
+    void 안내의_용어는_활용을_떼고_원문에서_잘라_낸다() {
+        Comparison result = compare("식권은 언제 쓰나요?", List.of("식권"), List.of("환불"),
+                doc(1, "안내", "식권은 환불되는 경우가 있다."));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.DIFFERENT);
+        assertThat(result.documentTerms()).containsExactly("환불");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "질문 | 표를 구하려면 어디로 가나요? | 구 | 표는 구 매점에 있다.",
+            "청크 | 표는 구 매점에 있나요?       | 구 | 표를 구하려면 매점에 간다."
+    })
+    void 앞에_한_글자만_남으면_하다를_떼지_않는다(String side, String question, String target, String content) {
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.NOT_FOUND);
+    }
+
+    // ---- 하다·되다·받다가 붙은 낱말의 이름 낱말 ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "간식비를 가불받으려면 어디로 가나요?",
+            "간식비를 가불 받으려면 어디로 가나요?",
+            "간식비를 가불하려면 어디로 가나요?"
+    })
+    void 하다_되다_받다가_붙은_명사가_근거에_없으면_확인한다(String question) {
+        Comparison missing = compare(question, List.of("간식비"), List.of("간식비"),
+                doc(1, "안내", "간식비는 총무팀에서 처리한다."));
+        Comparison present = compare(question, List.of("간식비"), List.of("간식비"),
+                doc(1, "안내", "간식비를 가불받는 곳은 총무팀이다."));
+
+        assertThat(missing.outcome()).isEqualTo(Outcome.DIFFERENT);
+        assertThat(missing.documentTerms()).containsExactly("간식비");
+        assertThat(present.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @Test
+    void 하다가_붙은_낱말의_바로_앞_낱말도_이름_낱말이다() {
+        String question = "식권을 모바일 결제하려면 어디로 가나요?";
+
+        assertThat(compare(question, List.of("식권"), List.of("식권"), doc(1, "안내", "식권 결제 장소는 매점이다."))
+                .outcome()).isEqualTo(Outcome.DIFFERENT);
+        assertThat(compare(question, List.of("식권"), List.of("식권"),
+                doc(1, "안내", "식권 모바일 결제 장소는 매점이다.")).outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "적용되는 | 출장에 적용되는 숙박비는 얼마인가요? | 숙박비 | 출장 숙박비는 60,000원이다.",
+            "지하는   | 창고의 지하는 누가 치우나요?         | 창고   | 창고는 총무팀이 치운다."
+    })
+    void 그_밖의_명사와_조사로도_읽히는_낱말은_빼지_않는다(String word, String question, String target,
+            String content) {
+        assertConfirmsOnlyBecauseOf(word, question, target, content);
+    }
+
+    @Test
+    void 이하는은_명사에_조사가_붙은_이름_낱말이다() {
+        String question = "식대는 대리 이하는 얼마인가요?";
+
+        assertThat(compare(question, List.of("식대"), List.of("식대"), doc(1, "안내", "대리의 식대는 8,000원이다."))
+                .outcome()).isEqualTo(Outcome.DIFFERENT);
+        assertThat(compare(question, List.of("식대"), List.of("식대"),
+                doc(1, "안내", "대리 이하 식대는 8,000원이다.")).outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "인정되나요   | 야간 택시비는 인정되나요?           | 택시비 | 야간 택시비는 1회 8,000원까지다.",
+            "지원받으려면 | 교재비를 지원받으려면 어디로 가나요? | 교재비 | 교재비는 총무팀에서 처리한다.",
+            "지급되면     | 교재비가 지급되면 어디에서 보나요?   | 교재비 | 교재비는 총무팀에서 처리한다."
+    })
+    void 지급_지원_인정에_하다_되다_받다가_붙은_낱말은_뺀다(String word, String question, String target,
+            String content) {
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @Test
+    void 지원에_조사가_붙으면_빼지_않는다() {
+        assertConfirmsOnlyBecauseOf("지원은", "교재비의 지원은 누가 하나요?", "교재비", "교재비의 담당은 총무팀이다.");
     }
 
     // ---- 되묻기에서 고른 청크 ----
@@ -379,7 +514,7 @@ class TermComparatorTest {
 
         assertThat(TermComparator.compare("언제까지 신청해야 하나요?", targets, targets, List.of(chosen), chosen)
                 .outcome()).isEqualTo(Outcome.SAME);
-        assertThat(compare("언제까지 신청해야 하나요?", targets, targets, chosen).outcome()).isEqualTo(Outcome.INVALID);
+        assertThat(compare("언제까지 신청해야 하나요?", targets, targets, chosen).outcome()).isEqualTo(Outcome.NOT_FOUND);
     }
 
     @Test
@@ -389,7 +524,7 @@ class TermComparatorTest {
         Comparison result = TermComparator.compare("언제까지 해야 하나요?", List.of("반납"), List.of("반납"),
                 List.of(chosen), chosen);
 
-        assertThat(result.outcome()).isEqualTo(Outcome.INVALID);
+        assertThat(result.outcome()).isEqualTo(Outcome.NOT_FOUND);
     }
 
     @Test

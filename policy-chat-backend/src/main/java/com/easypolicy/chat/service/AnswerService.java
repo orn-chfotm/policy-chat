@@ -136,7 +136,8 @@ public class AnswerService {
                 verdict.evidenceTargets(), cited, chosen);
         return switch (comparison.outcome()) {
             case SAME -> respond(requestId, verdict);
-            case INVALID -> ChatAnswerResponse.noEvidence(requestId);
+            // NOT_FOUND의 확인은 아직 구현하지 않았다
+            case INVALID, NOT_FOUND -> ChatAnswerResponse.noEvidence(requestId);
             case DIFFERENT -> {
                 if (chosen != null) {
                     yield original(requestId, chosen);

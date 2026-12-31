@@ -264,6 +264,8 @@ final class TermComparator {
         SAME,
         /** 모델이 적은 대상이 형식이나 원문에 맞지 않아 유보한다 */
         INVALID,
+        /** 모델이 적은 대상이 질문이나 인용한 청크에 없어 사용자에게 확인한다 */
+        NOT_FOUND,
         /** 용어가 달라 사용자에게 확인한다 */
         DIFFERENT
     }

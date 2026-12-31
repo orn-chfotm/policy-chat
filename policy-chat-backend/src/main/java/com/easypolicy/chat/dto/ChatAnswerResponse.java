@@ -80,6 +80,16 @@ public record ChatAnswerResponse(
                 CONFIRMATION_HEAD + String.join(", ", terms) + CONFIRMATION_TAIL, List.of(), choices);
     }
 
+    /**
+     * 모델이 적은 대상을 질문이나 근거에서 찾지 못했을 때의 확인.
+     *
+     * @param titles 선택지 청크의 제목. 하나 이상
+     */
+    public static ChatAnswerResponse needsTargetConfirmation(String requestId, List<String> titles,
+            List<Choice> choices) {
+        throw new UnsupportedOperationException("미구현");
+    }
+
     /** 답변의 출처 하나. */
     public record Citation(
             @Schema(description = "이 답변 안의 출처 ID", example = "S1") String id,

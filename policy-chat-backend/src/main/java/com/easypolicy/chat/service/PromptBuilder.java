@@ -55,7 +55,8 @@ public class PromptBuilder {
      */
     PromptBuilder(Resource systemPrompt) {
         try {
-            this.system = systemPrompt.getContentAsString(StandardCharsets.UTF_8);
+            // 체크아웃 설정에 따라 모델 입력이 달라지지 않게 줄바꿈을 LF로 맞춘다
+            this.system = systemPrompt.getContentAsString(StandardCharsets.UTF_8).replace("\r\n", "\n");
         } catch (IOException e) {
             throw new IllegalStateException("시스템 지침 파일을 읽을 수 없습니다.", e);
         }

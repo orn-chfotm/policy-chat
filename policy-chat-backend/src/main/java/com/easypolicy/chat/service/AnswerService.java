@@ -112,8 +112,8 @@ public class AnswerService {
     }
 
     /**
-     * 용어가 같으면 답하고, 다르면 모델의 답을 버린다(D-38). 처음 묻는 질문은 확인을 돌려주고, 되묻기에서 고른 요청은
-     * 다시 확인하지 않고 고른 청크의 원문을 보인다.
+     * 용어가 같으면 답하고, 다르거나 모델이 적은 대상이 원문에 없으면 모델의 답을 버린다(D-38). 처음 묻는 질문은 확인을
+     * 돌려주고, 되묻기에서 고른 요청은 다시 확인하지 않고 고른 청크의 원문을 보인다.
      */
     private ChatAnswerResponse compared(String requestId, ChatQueryRequest request, List<ContextChunk> context,
             CitationValidator.Verdict verdict) {
@@ -136,15 +136,19 @@ public class AnswerService {
                 verdict.evidenceTargets(), cited, chosen);
         return switch (comparison.outcome()) {
             case SAME -> respond(requestId, verdict);
-            // NOT_FOUND의 확인은 아직 구현하지 않았다
-            case INVALID, NOT_FOUND -> ChatAnswerResponse.noEvidence(requestId);
-            case DIFFERENT -> {
+            case INVALID -> ChatAnswerResponse.noEvidence(requestId);
+            case NOT_FOUND, DIFFERENT -> {
                 if (chosen != null) {
                     yield original(requestId, chosen);
                 }
                 List<ChunkDocument> choices = cited.stream().limit(MAX_CONFIRMATION_CHOICES).toList();
-                ChatAnswerResponse response = ChatAnswerResponse.needsConfirmation(requestId,
-                        comparison.documentTerms(), ChoiceLabels.of(choices, true));
+                // 대상을 찾지 못하면 모델이 적은 말을 쓰지 않고 선택지 청크의 제목을 쓴다
+                ChatAnswerResponse response = comparison.outcome() == TermComparator.Outcome.NOT_FOUND
+                        ? ChatAnswerResponse.needsTargetConfirmation(requestId,
+                                choices.stream().map(ChunkDocument::title).distinct().toList(),
+                                ChoiceLabels.of(choices, true))
+                        : ChatAnswerResponse.needsConfirmation(requestId, comparison.documentTerms(),
+                                ChoiceLabels.of(choices, true));
                 yield retrievalService.isStillValid(cited) ? response : ChatAnswerResponse.noEvidence(requestId);
             }
         };

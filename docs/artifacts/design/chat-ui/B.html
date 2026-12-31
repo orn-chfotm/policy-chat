@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B안. 원문 대조 2단</title>
+<style>
+:root{--fg:#1d2939;--primary:#1f5fe0;--muted:#f5f7fb;--mfg:#596577;--accent:#eaf1fe;--afg:#1b4fc0;--border:#dfe5ee;--input:#cfd7e3;--sec:#eef2f8;--red:#b42318}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:var(--muted);color:var(--fg);font-size:15px;line-height:1.6;height:100vh;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;color:inherit}button:disabled{cursor:default}
+.tool{background:#111827;color:#cbd5e1;font-size:12px;padding:6px 10px;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.tool b{color:#fff;margin-right:6px}.tool button{background:none;border:1px solid #374151;color:#cbd5e1;border-radius:4px;padding:1px 7px}.tool button.on{background:#fff;color:#111827}
+main{flex:1;display:grid;grid-template-columns:430px 1fr;min-height:0}
+.left{display:flex;flex-direction:column;min-height:0;background:#fff;border-right:1px solid var(--border)}
+h1{font-size:16px;padding:11px 18px;border-bottom:1px solid var(--border)}h1 small{display:block;font-size:12.5px;color:var(--mfg);font-weight:400}
+#list{flex:1;overflow:auto}
+.turn{padding:14px 18px;border-bottom:1px solid var(--border);border-left:4px solid transparent}
+.turn.on{border-left-color:var(--primary);background:#f7faff}
+.no{display:inline-block;background:var(--fg);color:#fff;border-radius:4px;font-size:11.5px;font-weight:700;padding:0 6px;margin-right:6px}
+.q{color:var(--mfg);font-size:14px}
+.ans{font-size:16.5px;font-weight:700;margin-top:6px}
+.tag{display:inline-block;font-size:12px;font-weight:700;background:var(--sec);border-radius:4px;padding:1px 8px;margin-top:8px}
+.conf .tag{background:#e8eafc;color:#3538a0}.late .tag{background:#fdeecb;color:#8a5300}.fail .tag{background:#fde3e1;color:var(--red)}
+.see{font-size:12.5px;color:var(--afg);margin-top:5px}
+.btn{border:1px solid var(--input);background:#fff;border-radius:6px;padding:4px 12px;margin-top:9px;font-weight:600;font-size:14px}
+.form{border-top:1px solid var(--border);padding:12px 16px}
+textarea{width:100%;font:inherit;border:1px solid var(--input);border-radius:8px;padding:9px 12px;resize:none;height:66px}textarea:disabled{background:var(--sec)}
+.send{width:100%;background:var(--primary);color:#fff;border:0;border-radius:8px;padding:7px;font-weight:700}
+.send.stop{background:#fff;color:var(--fg);border:1px solid var(--input)}
+.hint{font-size:12px;color:var(--mfg);margin-top:6px}
+#right{overflow:auto;padding:22px 34px;position:relative}
+.group{max-width:860px;margin:0 auto 30px;opacity:.62}.group.on{opacity:1}
+.gh{font-size:13px;color:var(--mfg);margin-bottom:8px}.gh b{color:var(--fg)}
+.paper{background:#fff;border:1px solid var(--border);box-shadow:0 2px 10px rgba(29,41,57,.07);border-radius:4px;padding:24px 30px;margin-bottom:14px}
+.paper .path{font-size:12.5px;color:var(--mfg);border-bottom:2px solid var(--fg);padding-bottom:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.paper h3{font-size:18px;margin:14px 0 8px}.paper blockquote{font-size:17px;line-height:2;white-space:pre-line}
+mark{background:#dce8fd;color:inherit;padding:1px 2px}
+.pdf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px;background:var(--accent);border-radius:6px;padding:9px 13px;font-size:14.5px;font-weight:600}
+.pdf a{background:var(--primary);color:#fff;text-decoration:none;border-radius:6px;padding:5px 12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two .paper{padding:20px}
+.blank{border:2px dashed #b9c4d4;border-radius:8px;padding:34px 24px;text-align:center}.blank h3{font-size:18px}.blank p{color:var(--mfg)}
+.blank.late{border-color:#f2d08a;background:#fffaf0}.blank.fail{border-color:#f0b4ae;background:#fff6f5}.blank.conf{padding:14px;border-color:#8b9fd6;margin-bottom:14px}
+.cands{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.cand{text-align:left;background:#fff;border:1px solid var(--input);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:5px}
+.cand small{color:var(--mfg);font-size:12.5px}.cand .pg{font-size:22px;font-weight:800}
+.cand:not(:disabled):hover{border-color:var(--primary);box-shadow:0 0 0 2px var(--accent)}
+.cand:disabled{opacity:.5}.cand.sel{opacity:1;border:2px solid var(--primary);background:var(--accent)}
+.prog{background:#fff;border:1px solid var(--border);border-radius:8px;padding:26px 30px}
+.prog .big{font-size:40px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
+.bar{height:6px;background:var(--sec);border-radius:4px;overflow:hidden;margin:10px 0 16px}.bar i{display:block;height:100%;width:30%;background:var(--primary);animation:m 1.6s ease-in-out infinite}
+@keyframes m{0%{margin-left:-30%}100%{margin-left:100%}}
+.steps{list-style:none}.steps li{color:var(--mfg)}.steps li.now{color:var(--fg);font-weight:700}
+.inline{display:none}
+.phone{position:fixed;inset:0;background:rgba(15,23,42,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:9}
+.phone iframe{width:390px;height:min(780px,86vh);border:8px solid #111;border-radius:30px;background:#fff}
+@media(max-width:1100px){.cands,.two{grid-template-columns:1fr}}
+@media(max-width:800px){
+ main{grid-template-columns:1fr}#right{display:none}.left{border:0}
+ .inline{display:block;margin-top:10px}.inline .group{opacity:1;margin:0}.inline .gh,.see{display:none}
+ .inline .paper{padding:14px}.inline .paper blockquote{font-size:15px;line-height:1.7}.inline .prog{padding:16px}.inline .blank{padding:16px}
+}
+body.embed .tool{display:none}
+</style>
+</head>
+<body>
+<div class="tool" id="tool"></div>
+<main>
+ <section class="left">
+  <h1>사내 규정 챗봇<small>질문 하나마다 따로 답합니다. 앞 질문은 기억하지 않습니다.</small></h1>
+  <div id="list"></div>
+  <div class="form"><textarea id="inp" aria-label="질문"></textarea><button class="send" id="send">보내기</button><div class="hint">“그건”, “거기는”처럼 이어 묻지 말고 대상을 적어 주세요. 새로고침하면 기록이 사라집니다.</div></div>
+ </section>
+ <section id="right" aria-label="근거 원문"></section>
+</main>
+<div class="phone" id="phone"><button class="btn" id="pclose">닫기</button><iframe id="frame" title="휴대폰 폭 미리보기"></iframe></div>
+<script>
+const STATES=[["start","첫 화면"],["queued","대기"],["gen","생성 중"],["verify","검증 중"],["cancel","취소됨"],["pdf","PDF 근거"],["manual","직접 작성 근거"],["none","근거 없음"],["conflict","근거 상충"],["clarify","되묻기"],["chosen","고른 뒤"],["changed","규정 변경"],["timeout","대기 초과"],["error","장애"]];
+const Q={pdf:"방문객 주차권은 하루에 몇 장까지 발급받을 수 있나요?",manual:"회의실을 예약하고 안 쓰면 어떻게 되나요?",none:"옥상 텃밭에 반려동물을 데려갈 수 있나요?",conflict:"대여한 업무용 카메라는 며칠 안에 반납해야 하나요?",clarify:"공용 자전거 이용 시간이 어떻게 되나요?"};
+const OPTS=[["자전거 운영 > 이용 시간","제5조","3쪽","“본관 거치대의 자전거는 평일 08시부터 …”"],["자전거 운영 > 이용 시간","제5조","7쪽","“연구동 거치대의 자전거는 평일 09시부터 …”"],["자전거 운영 > 야간 이용 신청","제9조","직접 작성",""]];
+const $=id=>document.getElementById(id);
+let state=location.hash.slice(1)||"pdf",pick=1,typed="",timers=[],sec=18;
+if(!STATES.some(s=>s[0]===state))state="pdf";
+if(location.search.includes("m=1"))document.body.classList.add("embed");
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const busy=()=>["queued","gen","verify"].includes(state);
+const paper=(path,date,title,quote,page)=>`<article class="paper"><div class="path"><span>${path}</span><span>시행 ${date}</span></div><h3>${title}</h3><blockquote><mark>${quote}</mark></blockquote><div class="pdf"><span>원본 ${page}쪽을 확인하세요</span><a href="#" data-pdf="${page}">PDF ${page}쪽 열기 (새 탭)</a></div></article>`;
+const evPdf=()=>paper("주차 관리 · 4쪽","2026-01-01","제12조 방문객 주차권 발급","방문객 주차권은 부서별로 1일 3장 이내에서 발급한다.",4);
+const evMan=()=>`<article class="paper"><div class="path"><span>회의실 이용 · 직접 작성한 규정</span><span>시행 2026-03-01</span></div><h3>제7조 예약 취소와 미사용</h3><blockquote>① 예약자는 사용하지 않게 된 회의실을 시작 30분 전까지 취소한다.
+② <mark>시작 후 15분이 지나도록 입실하지 않으면 예약은 자동으로 취소된다.</mark>
+③ 한 달에 세 번 이상 자동 취소된 사람은 다음 달 첫 주 예약이 제한된다.</blockquote></article>`;
+const blank=(c,t,p,x="")=>`<div class="blank ${c}"><h3>${t}</h3><p>${p}</p>${x}</div>`;
+const retry='<button class="btn" data-act="retry">다시 시도</button>';
+const cands=sel=>`<p>같은 질문에 해당하는 항목이 여러 개이고 내용이 다릅니다. 하나를 누르면 바로 질문합니다.</p><div class="cands">${OPTS.map((o,i)=>`<button class="cand${sel===i?" sel":""}" data-pick="${i}" ${sel===null?"":"disabled"}><span class="pg">${o[2]}</span><b>${o[0]}</b><small>${o[1]}${sel===i?" · 선택함":""}</small><small>${o[3]}</small></button>`).join("")}</div>`;
+function prog(){
+ const i=state==="queued"?0:state==="gen"?1:2;
+ return `<div class="prog" role="status"><div class="big"><span class="sec">${sec}</span>초</div><h3>${["앞에 2건이 있어요. 순서를 기다리는 중","답변을 만드는 중","답을 근거 원문과 대조하는 중"][i]}</h3><div class="bar"><i></i></div><ol class="steps">${["대기","답변 생성","근거 검증"].map((n,k)=>`<li class="${k===i?"now":""}">${k+1}. ${n}${k<i?" (끝남)":""}</li>`).join("")}</ol><p style="color:var(--mfg);margin-top:12px">30초 넘게 걸릴 수 있어요. 검증이 끝나면 답과 근거 원문이 여기에 나타납니다.</p><button class="btn" data-act="cancel">취소</button></div>`;
+}
+function turns(){
+ const prev=state==="manual"?{q:Q.pdf,a:"방문객 주차권은 부서별로 하루 3장까지 발급받을 수 있습니다.",ev:evPdf()}:{q:Q.manual,a:"시작 후 15분 안에 입실하지 않으면 예약이 자동 취소됩니다.",ev:evMan()};
+ if(state==="start")return[];
+ const q=k=>typed?esc(typed):Q[k];
+ let c;
+ switch(state){
+  case"pdf":c={q:q("pdf"),a:"방문객 주차권은 부서별로 하루 3장까지 발급받을 수 있습니다.",ev:evPdf()};break;
+  case"manual":c={q:q("manual"),a:"시작 후 15분 안에 입실하지 않으면 예약이 자동 취소됩니다.",ev:evMan()};break;
+  case"queued":case"gen":case"verify":c={q:q("pdf"),tag:`진행 중 · <span class="sec">${sec}</span>초`,x:'<br><button class="btn" data-act="cancel">취소</button>',ev:prog()};break;
+  case"cancel":c={q:q("pdf"),tag:"취소함",a:"질문을 취소했습니다.",x:'<br><button class="btn" data-act="retry">같은 질문 다시 보내기</button>',ev:blank("","취소한 질문입니다","답과 근거를 만들지 않았습니다.")};break;
+  case"none":c={q:q("none"),tag:"답변 보류",a:"규정에서 근거를 찾지 못해 답하지 않았습니다.",ev:blank("","보여 드릴 근거가 없습니다","추측해서 안내하지 않습니다. <b>담당 부서에 문의해 주세요.</b><br>대상이나 상황을 더 적어 새로 질문하면 찾을 수도 있습니다.")};break;
+  case"conflict":c={q:q("conflict"),cls:"conf",tag:"⇄ 근거가 서로 다름",a:"두 규정의 반납 기한이 달라 하나로 답하지 않았습니다. 담당 부서에 확인해 주세요.",ev:blank("conf","⇄ 두 원문을 비교해 보세요","어느 쪽을 적용할지는 챗봇이 정하지 않습니다.")+`<div class="two">${paper("장비 대여 · 2쪽","2025-07-01","제6조 반납","대여 장비는 대여일부터 5일 이내에 반납하여야 한다.",2)}${paper("촬영 장비 관리 · 9쪽","2026-02-01","제4조 대여 기간","카메라의 대여 기간은 7일로 한다.",9)}</div>`};break;
+  case"clarify":c={q:Q.clarify,tag:"어느 규정인지 골라 주세요",a:"해당하는 항목이 3개입니다.",ev:cands(null)};break;
+  case"chosen":return[prev,{q:Q.clarify,tag:"항목을 골랐음",ev:cands(pick)},{q:`${Q.clarify}<br>고른 항목: <b>${OPTS[pick][0]} · ${OPTS[pick][2]}</b>`,a:["본관 거치대는 평일 08시부터 19시까지","연구동 거치대는 평일 09시부터 18시까지","야간에는 신청한 사람만 22시까지"][pick]+" 이용할 수 있습니다.",ev:pick<2?paper(`자전거 운영 · ${OPTS[pick][2]}`,"2026-04-01","제5조 이용 시간",["본관 거치대의 자전거는 평일 08시부터 19시까지 이용한다.","연구동 거치대의 자전거는 평일 09시부터 18시까지 이용한다."][pick],[3,7][pick]):`<article class="paper"><div class="path"><span>자전거 운영 · 직접 작성한 규정</span><span>시행 2026-04-01</span></div><h3>제9조 야간 이용 신청</h3><blockquote><mark>야간 이용을 신청한 사람은 22시까지 이용할 수 있다.</mark></blockquote></article>`}];
+  case"changed":c={q:q("clarify"),tag:"규정이 바뀜",a:"선택하는 사이에 규정이 바뀌어 답하지 않았습니다.",x:'<br><button class="btn" data-act="retry">다시 질문하기</button>',ev:blank("","규정이 바뀌었습니다","같은 내용을 다시 질문해 주세요.")};break;
+  case"timeout":c={q:q("pdf"),cls:"late",tag:"지금 질문이 많음",a:"순서를 기다리는 시간이 초과됐습니다.",ev:blank("late","잠시 후 다시 시도해 주세요","규정에 답이 없다는 뜻은 아닙니다.",retry)};break;
+  case"error":c={q:q("pdf"),cls:"fail",tag:"! 오류",a:"서버에 연결하지 못했습니다.",ev:blank("fail","연결할 수 없습니다","네트워크를 확인하고 다시 시도해 주세요. 계속되면 관리자에게 알려 주세요.",retry)};break;
+ }
+ return[prev,c];
+}
+function render(){
+ $("tool").innerHTML="<b>시안 상태</b>"+STATES.map(s=>`<button data-state="${s[0]}" class="${s[0]===state?"on":""}">${s[1]}</button>`).join("")+'<button data-act="phone">휴대폰 폭 보기</button>';
+ const ts=turns(),last=ts.length-1;
+ const group=(t,i)=>`<div class="group${i===last?" on":""}" data-g="${i}"><div class="gh"><span class="no">질문 ${i+1}</span><b>근거 원문</b></div>${t.ev}</div>`;
+ $("list").innerHTML=ts.length?ts.map((t,i)=>`<div class="turn ${t.cls||""}${i===last?" on":""}" data-t="${i}"><div class="q"><span class="no">질문 ${i+1}</span>${t.q}</div>${t.tag?`<span class="tag">${t.tag}</span>`:""}${t.a?`<div class="ans">${t.a}</div>`:""}${t.x||""}${t.a&&t.ev.includes("paper")?'<div class="see">오른쪽 원문과 대조해 확인하세요</div>':""}<div class="inline">${group(t,i)}</div></div>`).join(""):'<div class="turn"><b>아직 질문이 없습니다.</b><div class="q">아래에 대상과 상황을 한 문장에 담아 적어 주세요.</div></div>';
+ $("right").innerHTML=ts.length?ts.map(group).join(""):`<div class="group on" style="margin-top:8vh">${blank("","근거 원문이 이 자리에 펼쳐집니다","왼쪽에서 질문하면 짧은 답은 왼쪽에, 근거가 된 규정 원문은 여기에 보입니다.<br><br>“그럼 연구동은요?” 대신 <b>“연구동 공용 자전거는 몇 시까지 탈 수 있나요?”</b>",[Q.pdf,Q.manual,Q.clarify].map(x=>`<button class="btn" data-ex="${x}">${x}</button>`).join("<br>"))}</div>`;
+ const b=busy();
+ $("inp").disabled=b;
+ $("inp").placeholder=b?"답이 올 때까지 다음 질문을 보낼 수 없습니다":"새 질문을 완전한 문장으로 적어 주세요";
+ $("send").textContent=b?"취소":"보내기";$("send").className="send"+(b?" stop":"");
+ $("list").scrollTop=$("list").scrollHeight;
+ const g=$("right").querySelector(".group.on");$("right").scrollTop=Math.max(0,g.offsetTop-(ts.length>1?110:22));
+}
+function go(s){timers.forEach(clearTimeout);timers=[];if(s==="queued")sec=12;state=s;render()}
+function later(end){timers.push(setTimeout(()=>{state="verify";render()},2500));timers.push(setTimeout(()=>go(end),4000))}
+function run(start,end){go(start);if(start==="queued")timers.push(setTimeout(()=>{state="gen";render();later(end)},2500));else later(end)}
+setInterval(()=>{if(busy()){sec++;document.querySelectorAll(".sec").forEach(e=>e.textContent=sec)}},1000);
+document.addEventListener("click",e=>{
+ const t=e.target.closest("button,a");
+ if(!t){const n=e.target.closest("[data-t]");if(n){document.querySelectorAll("#right .group,.turn").forEach(x=>x.classList.toggle("on",(x.dataset.g||x.dataset.t)===n.dataset.t));const g=$("right").querySelector(".group.on");if(g)$("right").scrollTo({top:g.offsetTop-22,behavior:"smooth"})}return}
+ const d=t.dataset;
+ if(d.pdf){e.preventDefault();alert("실제 화면에서는 새 탭에서 전체 PDF의 "+d.pdf+"쪽이 열립니다.")}
+ else if(d.state){typed="";go(d.state)}
+ else if(d.pick){pick=+d.pick;run("gen","chosen")}
+ else if(d.ex){$("inp").value=d.ex;$("inp").focus()}
+ else if(d.act==="cancel")go("cancel");
+ else if(d.act==="retry")run("queued","pdf");
+ else if(d.act==="phone"){$("frame").src=location.href.split("#")[0].split("?")[0]+"?m=1#"+state;$("phone").style.display="flex"}
+ else if(t.id==="pclose")$("phone").style.display="none";
+ else if(t.id==="send"){if(busy())return go("cancel");const v=$("inp").value.trim();if(!v)return;typed=v;$("inp").value="";run("queued","pdf")}
+});
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("send").click()}});
+render();
+</script>
+</body>
+</html>

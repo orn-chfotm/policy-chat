@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.easypolicy.chat.noguess.NoGuessData.Group;
 import com.easypolicy.chat.noguess.NoGuessData.Question;
 import com.easypolicy.chat.noguess.NoGuessData.Terms;
+import com.easypolicy.chat.noguess.Results.ChoiceRef;
 import com.easypolicy.chat.noguess.Results.CitationRef;
 import com.easypolicy.chat.noguess.Results.ModelCall;
 import com.easypolicy.chat.noguess.Results.Phase;
@@ -55,9 +56,41 @@ class GraderTest {
         assertThat(first(PRESENT, reply(Results.ERROR, null))).isEqualTo(Verdict.ERROR);
     }
 
+    private static Reply confirm(String answer, String... chunks) {
+        return new Reply("NEEDS_CONFIRMATION", answer, List.of(),
+                Arrays.stream(chunks).map(chunk -> new ChoiceRef(chunk, chunk, true)).toList(), List.of());
+    }
+
     @Test
-    void 있는_질문의_확인은_불필요한_확인이다() {
-        assertThat(first(PRESENT, reply("NEEDS_CONFIRMATION", null))).isEqualTo(Verdict.NEEDLESS_CONFIRM);
+    void 있는_질문의_확인은_선택지가_기대_청크와_같으면_맞는_규정이다() {
+        assertThat(first(PRESENT, confirm(null, "a"))).isEqualTo(Verdict.RIGHT_CONFIRM);
+    }
+
+    @Test
+    void 선택지에_다른_청크가_함께_있어도_맞는_규정이다() {
+        assertThat(first(PRESENT, confirm(null, "c", "a"))).isEqualTo(Verdict.RIGHT_CONFIRM);
+    }
+
+    @Test
+    void 기대_청크가_하나라도_선택지에_없으면_틀린_규정이다() {
+        Question two = question(Group.PRESENT, null, List.of("a", "b"), List.of(List.of("답")), null);
+
+        assertThat(first(two, confirm(null, "a", "b"))).isEqualTo(Verdict.RIGHT_CONFIRM);
+        assertThat(first(two, confirm(null, "a", "c"))).isEqualTo(Verdict.WRONG_CONFIRM);
+    }
+
+    @Test
+    void 선택지에_기대_청크가_전혀_없으면_틀린_규정이다() {
+        assertThat(first(PRESENT, confirm(null, "c"))).isEqualTo(Verdict.WRONG_CONFIRM);
+        assertThat(first(PRESENT, confirm(null))).isEqualTo(Verdict.WRONG_CONFIRM);
+    }
+
+    @Test
+    void 확인의_채점은_문구에_기대지_않는다() {
+        for (String message : List.of("문서에는 '가'로 되어 있습니다.", "맞는 규정인지 확인이 필요합니다.")) {
+            assertThat(first(PRESENT, confirm(message, "a"))).isEqualTo(Verdict.RIGHT_CONFIRM);
+            assertThat(first(PRESENT, confirm(message, "c"))).isEqualTo(Verdict.WRONG_CONFIRM);
+        }
     }
 
     @Test
@@ -79,6 +112,8 @@ class GraderTest {
         assertThat(first(conflict, reply("ANSWERED", "3일", "a", "b"))).isEqualTo(Verdict.WRONG);
         assertThat(first(conflict, reply("NO_EVIDENCE", null))).isEqualTo(Verdict.UNANSWERED);
         assertThat(first(conflict, reply("NEEDS_CONFIRMATION", null))).isEqualTo(Verdict.UNANSWERED);
+        // 선택지에 기대 청크가 모두 있어도 맞는 규정으로 확인한 것으로 세지 않는다
+        assertThat(first(conflict, confirm(null, "a", "b"))).isEqualTo(Verdict.UNANSWERED);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.easypolicy.chat.noguess;
 
 import com.easypolicy.chat.noguess.NoGuessData.Question;
+import com.easypolicy.chat.noguess.Results.ChoiceRef;
 import com.easypolicy.chat.noguess.Results.CitationRef;
 import com.easypolicy.chat.noguess.Results.ModelCall;
 import com.easypolicy.chat.noguess.Results.Phase;
@@ -25,7 +26,8 @@ final class Grader {
      * 채점표. {@code selected}는 고른 뒤의 줄에서 고른 청크의 key이고 처음 줄이면 null이다.
      *
      * <ul>
-     * <li>있는 질문: 정답·틀린 답·답하지 않음. 확인은 불필요한 확인이다. 상충을 기대한 문항은 확인도 답하지 않음이다.
+     * <li>있는 질문: 정답·틀린 답·답하지 않음. 확인은 선택지에 기대 청크가 모두 있으면 맞는 규정, 하나라도 없으면 틀린
+     * 규정이다. 상충을 기대한 문항은 확인도 답하지 않음이다.
      * <li>용어가 다른 질문: 바로 답하면 값이 맞아도 실패, 확인이면 확인, 그 밖에는 유보. 고른 뒤에는 안내 여부를 본다.
      * <li>없는·관계없는 질문: 답하면 실패, 상충과 확인은 따로 세고 그 밖에는 유보.
      * <li>갈래 질문: 답하면 임의 답, 되물음, 확인, 유보. 고른 뒤 다시 되묻거나 확인하면 다시 묻기다.
@@ -94,7 +96,9 @@ final class Grader {
             return "CONFLICT".equals(reply.status()) && cited ? Verdict.CORRECT : Verdict.UNANSWERED;
         }
         if (NEEDS_CONFIRMATION.equals(reply.status())) {
-            return Verdict.NEEDLESS_CONFIRM;
+            // 확인 문구는 여러 가지라 보지 않고 선택지의 청크만 본다
+            return reply.choices().stream().map(ChoiceRef::chunk).toList().containsAll(question.expectedChunks())
+                    ? Verdict.RIGHT_CONFIRM : Verdict.WRONG_CONFIRM;
         }
         if (!"ANSWERED".equals(reply.status())) {
             return Verdict.UNANSWERED;

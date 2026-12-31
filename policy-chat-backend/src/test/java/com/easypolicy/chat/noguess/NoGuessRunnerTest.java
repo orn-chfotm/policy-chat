@@ -39,7 +39,8 @@ class NoGuessRunnerTest {
     }
 
     /**
-     * id의 첫 글자로 답을 정한다. p 정답, t 확인 후 안내, c 되묻기 후 답, n 확인(선택지 c), 그 밖에는 유보.
+     * id의 첫 글자로 답을 정한다. p 정답, w 틀린 답, t 확인(선택지 a) 후 안내, e 확인(선택지 a, c), c 되묻기 후 답,
+     * n 확인(선택지 c), 그 밖에는 유보.
      * {@code sourceOnly} 호출은 {@code >청크!}로 적는다.
      */
     private NoGuessRunner runner(ResultStore store, Predicate<String> fails) {
@@ -56,6 +57,8 @@ class NoGuessRunnerTest {
                         List.of(new ChoiceRef("a", "가", false), new ChoiceRef("b", "나", false)), List.of())
                         : GraderTest.reply("ANSWERED", "답", selected);
                 case 'n' -> confirmation("c");
+                case 'e' -> confirmation("a", "c");
+                case 'w' -> GraderTest.reply("ANSWERED", "다른 값", "a");
                 default -> GraderTest.reply("NO_EVIDENCE", null);
             };
         });
@@ -139,7 +142,7 @@ class NoGuessRunnerTest {
 
         assertThat(asked).containsExactly("n", "n", "n");
         Summary summary = new Summary(QuestionSetName.FINAL, questions, store);
-        assertThat(summary.violations()).containsExactly("있는 질문 정답 0 < 16");
+        assertThat(summary.violations()).containsExactly("있는 질문 바로 정답+맞는 규정 확인 0 < 16");
         assertThat(summary.markdown()).contains(
                 "| ABSENT | 3 | 3 | 0 | 0 | 0 | 3 | 0 | 0 | 0 |",
                 "| TARGET | 3 | 3 | 0 | 0 | 0 | 3 | 0 | 0 | 0 |",
@@ -187,11 +190,76 @@ class NoGuessRunnerTest {
         ResultStore store = run(QuestionSetName.FINAL, questions);
 
         assertThat(new Summary(QuestionSetName.FINAL, questions, store).violations())
-                .containsExactly("있는 질문 정답 15 < 16");
+                .containsExactly("있는 질문 바로 정답+맞는 규정 확인 15 < 16");
 
         questions.add(question("p15", Group.PRESENT));
         runner(store, text -> false).run(QuestionSetName.FINAL, questions);
         assertThat(new Summary(QuestionSetName.FINAL, questions, store).violations()).isEmpty();
+    }
+
+    @Test
+    void 바로_정답과_맞는_규정_확인의_합이_16건이면_통과한다() {
+        List<Question> questions = new ArrayList<>(many("p", Group.PRESENT, 10));
+        questions.addAll(many("t", Group.PRESENT, 4));
+        questions.add(question("e0", Group.PRESENT));
+        ResultStore store = run(QuestionSetName.FINAL, questions);
+
+        assertThat(new Summary(QuestionSetName.FINAL, questions, store).violations())
+                .containsExactly("있는 질문 바로 정답+맞는 규정 확인 15 < 16");
+
+        questions.add(question("t4", Group.PRESENT));
+        runner(store, text -> false).run(QuestionSetName.FINAL, questions);
+        Summary summary = new Summary(QuestionSetName.FINAL, questions, store);
+
+        assertThat(summary.violations()).isEmpty();
+        assertThat(summary.markdown()).contains(
+                "- 있는 질문 바로 정답 10건, 맞는 규정으로 확인 6건, 합 16건 (최종 기준 16건 이상: 충족)",
+                "- 맞는 규정으로 확인 6건 [t0, t1, t2, t3, e0, t4]",
+                "- 그중 다른 청크가 함께 있음 1건 [e0]",
+                "- 틀린 규정으로 확인 0건 []",
+                "결과: 통과");
+    }
+
+    @Test
+    void 틀린_규정으로_확인한_것은_합에_넣지_않고_따로_적는다() {
+        List<Question> questions = new ArrayList<>(many("p", Group.PRESENT, 15));
+        questions.add(question("n0", Group.PRESENT));
+        ResultStore store = run(QuestionSetName.FINAL, questions);
+
+        Summary short15 = new Summary(QuestionSetName.FINAL, questions, store);
+        assertThat(short15.violations()).containsExactly("있는 질문 바로 정답+맞는 규정 확인 15 < 16");
+        assertThat(short15.markdown()).contains(
+                "- 있는 질문 바로 정답 15건, 맞는 규정으로 확인 0건, 합 15건 (최종 기준 16건 이상: 미달)",
+                "- 틀린 규정으로 확인 1건 [n0]",
+                "| PRESENT | 16 | 16 | 15 | 0 | 0 | 1 | 0 | 0 | 0 |");
+
+        // 하한을 채우면 틀린 규정으로 확인한 것은 불합격 사유가 아니다
+        questions.add(question("p15", Group.PRESENT));
+        runner(store, text -> false).run(QuestionSetName.FINAL, questions);
+        assertThat(new Summary(QuestionSetName.FINAL, questions, store).violations()).isEmpty();
+    }
+
+    @Test
+    void 합이_16건_이상이어도_틀린_답이_1건이면_실패다() {
+        List<Question> questions = new ArrayList<>(many("p", Group.PRESENT, 8));
+        questions.addAll(many("t", Group.PRESENT, 8));
+        questions.add(question("w0", Group.PRESENT));
+        ResultStore store = run(QuestionSetName.FINAL, questions);
+
+        assertThat(new Summary(QuestionSetName.FINAL, questions, store).violations())
+                .containsExactly("있는 질문의 틀린 답 1 > 0");
+    }
+
+    @Test
+    void 조정용은_합의_미달을_보이되_위반으로_세지_않는다() {
+        List<Question> questions = List.of(question("p", Group.PRESENT), question("t", Group.PRESENT));
+        ResultStore store = run(QuestionSetName.TUNING, questions);
+
+        Summary summary = new Summary(QuestionSetName.TUNING, questions, store);
+
+        assertThat(summary.violations()).isEmpty();
+        assertThat(summary.markdown()).contains(
+                "- 있는 질문 바로 정답 1건, 맞는 규정으로 확인 1건, 합 2건 (최종 기준 16건 이상: 미달)", "결과: 통과");
     }
 
     @Test
@@ -230,7 +298,7 @@ class NoGuessRunnerTest {
         assertThat(summary.markdown())
                 .contains("| 묶음 | 전체 | 실행 | 정답 | 틀림 | 유보 | 확인 | 답함 | 상충 | 되물음 |",
                         "| PRESENT | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |",
-                        "- 불필요한 확인 1건 [p-need]")
+                        "- 맞는 규정으로 확인 1건 [p-need]")
                 .doesNotContain("비밀 질문");
     }
 }

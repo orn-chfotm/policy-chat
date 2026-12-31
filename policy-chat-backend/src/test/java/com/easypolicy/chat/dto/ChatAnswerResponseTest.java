@@ -94,6 +94,57 @@ class ChatAnswerResponseTest {
     }
 
     @Test
+    void 대상을_찾지_못한_확인은_제목을_쉼표로_이은_다른_문장이다() {
+        var response = ChatAnswerResponse.needsTargetConfirmation("r", List.of("당직 수당", "교대 근무"),
+                List.of(new Choice(3L, 25L, "당직 수당", true), new Choice(3L, 26L, "교대 근무", true)));
+
+        assertJson(response, """
+                {"requestId":"r","status":"NEEDS_CONFIRMATION","answer":null,
+                 "message":"질문하신 내용에 맞는 규정인지 확인이 필요합니다. 문서에 있는 내용은 '당직 수당, 교대 근무'입니다. 이 내용을 볼까요?",
+                 "citations":[],"choices":[{"postId":3,"chunkId":25,"label":"당직 수당","sourceOnly":true},
+                   {"postId":3,"chunkId":26,"label":"교대 근무","sourceOnly":true}]}""");
+    }
+
+    @Test
+    void 대상을_찾지_못한_확인도_개수와_sourceOnly가_맞아야_한다() {
+        var confirm = new Choice(3L, 25L, "이름", true);
+        var clarify = new Choice(3L, 25L, "이름", false);
+        List<String> titles = List.of("당직 수당");
+
+        assertThatThrownBy(() -> ChatAnswerResponse.needsTargetConfirmation("r", titles, List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ChatAnswerResponse.needsTargetConfirmation("r", titles,
+                Collections.nCopies(5, confirm))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ChatAnswerResponse.needsTargetConfirmation("r", titles, List.of(clarify)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ChatAnswerResponse.needsTargetConfirmation("r", List.of(), List.of(confirm)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "질문하신 용어와 문서의 용어가 다릅니다. 문서에 있는 내용은 '당직 수당'입니다. 이 내용을 볼까요?",
+            "질문하신 내용에 맞는 규정인지 확인이 필요합니다. 문서에 있는 내용은 '당직 수당'입니다. 이 내용을 볼까요?"})
+    void 확인은_계약의_두_문장으로_만들_수_있다(String message) {
+        var response = new ChatAnswerResponse("r", AnswerStatus.NEEDS_CONFIRMATION, null, message, List.of(),
+                List.of(new Choice(3L, 25L, "당직 수당", true)));
+
+        assertThat(response.message()).isEqualTo(message);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {
+            "확인이 필요합니다. 문서에 있는 내용은 '당직 수당'입니다. 이 내용을 볼까요?",
+            "질문하신 내용에 맞는 규정인지 확인이 필요합니다. 문서에 있는 내용은 ''입니다. 이 내용을 볼까요?",
+            "질문하신 내용에 맞는 규정인지 확인이 필요합니다. 문서에 있는 내용은 '당직 수당'입니다."})
+    void 확인은_다른_문장으로_만들_수_없다(String message) {
+        assertThatThrownBy(() -> new ChatAnswerResponse("r", AnswerStatus.NEEDS_CONFIRMATION, null, message,
+                List.of(), List.of(new Choice(3L, 25L, "당직 수당", true))))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void 원문_안내는_제목을_넣은_고정_문장의_답변이다() {
         var response = ChatAnswerResponse.original("r", CITATION);
 

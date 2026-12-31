@@ -49,6 +49,19 @@ class PromptBuilderTest {
     }
 
     @Test
+    void 지침_파일이_CRLF여도_LF_파일과_모델에_보내는_글이_같다() {
+        ChatPrompt lf = new PromptBuilder(
+                new ByteArrayResource("첫 줄\n\n둘째 줄\n".getBytes(StandardCharsets.UTF_8)))
+                .build(QUESTION, chunks(doc(1, "본문")));
+        ChatPrompt crlf = new PromptBuilder(
+                new ByteArrayResource("첫 줄\r\n\r\n둘째 줄\r\n".getBytes(StandardCharsets.UTF_8)))
+                .build(QUESTION, chunks(doc(1, "본문")));
+
+        assertThat(crlf.system()).isEqualTo(lf.system());
+        assertThat(crlf.user()).isEqualTo(lf.user());
+    }
+
+    @Test
     void 지침은_판정_값과_데이터_구획을_알리고_짧다() {
         String system = build(doc(1, "본문")).system();
 

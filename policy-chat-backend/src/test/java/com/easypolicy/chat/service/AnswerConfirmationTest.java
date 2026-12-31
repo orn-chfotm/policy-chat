@@ -13,7 +13,10 @@ import com.easypolicy.search.port.ChunkDocument;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 
 /** 용어가 다를 때의 확인과, 되묻기 뒤의 원문 안내(D-38). */
@@ -62,18 +65,102 @@ class AnswerConfirmationTest extends AnswerTestSupport {
         assertThat(choices).extracting(ChatAnswerResponse.Choice::sourceOnly).containsOnly(true);
     }
 
+    // ---- 모델이 적은 대상이 원문에 없을 때 ----
+
     @Test
-    void 질문의_대상이_질문에_없으면_확인하지_않고_유보한다() {
+    void 질문의_대상이_질문에_없으면_청크_제목으로_확인한다() {
         modelReturns(answeredAbout(List.of("순찰"), List.of("순찰 수당"), "20,000원입니다.", evidence("S1", PATROL)));
 
-        assertNoEvidence(ask(PATROL_QUESTION, patrol(1)));
+        ChatAnswerResponse response = ask(PATROL_QUESTION, patrol(1));
+
+        assertTargetConfirmation(response, "순찰 수당");
+        assertThat(response.requestId()).isEqualTo(REQUEST_ID);
+        assertThat(response.choices()).containsExactly(new ChatAnswerResponse.Choice(1L, 1L, "순찰 수당", true));
+        verifyModelCalledOnce();
+        verifyNoInteractions(postFileService);
     }
 
     @Test
-    void 근거의_대상이_인용하지_않은_청크에만_있으면_유보한다() {
+    void 근거의_대상이_인용하지_않은_청크에만_있으면_인용한_청크의_제목으로_확인한다() {
         modelReturns(answeredAbout(List.of("보관함"), List.of("화분"), "3일 전까지입니다.", evidence("S1", CONTENT)));
 
-        assertNoEvidence(ask(QUESTION, doc(1), chunk(1, 2).title("화분").content("화분은 창가에 둔다.").manual().build()));
+        ChatAnswerResponse response = ask(QUESTION, doc(1),
+                chunk(1, 2).title("화분").content("화분은 창가에 둔다.").manual().build());
+
+        assertTargetConfirmation(response, "보관함");
+        assertThat(response.choices()).extracting(ChatAnswerResponse.Choice::chunkId).containsExactly(1L);
+    }
+
+    @Test
+    void 대상을_찾지_못한_확인에는_모델이_적은_말이_어디에도_없다() {
+        modelReturns(answeredAbout(List.of("야간당직비"), List.of("특별격려금"), "20,000원이라고 합니다.",
+                evidence("S1", PATROL)));
+
+        ChatAnswerResponse response = ask(PATROL_QUESTION, patrol(1));
+
+        assertTargetConfirmation(response, "순찰 수당");
+        assertThat(response.toString()).doesNotContain("야간당직비", "특별격려금", "라고 합니다");
+    }
+
+    @Test
+    void 대상을_찾지_못한_확인의_제목은_쉼표로_잇고_같은_제목은_한_번만_쓴다() {
+        ChunkDocument holiday = chunk(1, 3).title("당직 안내").content(PATROL).manual().build();
+        modelReturns(answeredAbout(List.of("야간당직비"), List.of("순찰"), "20,000원입니다.",
+                evidence("S1", PATROL), evidence("S2", PATROL), evidence("S3", PATROL)));
+
+        ChatAnswerResponse response = ask(PATROL_QUESTION, patrol(1), patrol(2), holiday);
+
+        assertTargetConfirmation(response, "순찰 수당, 당직 안내");
+        assertThat(response.choices()).extracting(ChatAnswerResponse.Choice::chunkId).containsExactly(1L, 2L, 3L);
+    }
+
+    @Test
+    void 대상을_찾지_못한_확인에서_5개를_인용하면_선택지_4개의_제목만_쓴다() {
+        ChunkDocument[] chunks = LongStream.rangeClosed(1, 6)
+                .mapToObj(id -> chunk(1, id).title("수당 " + id + "호").content(PATROL).manual().build())
+                .toArray(ChunkDocument[]::new);
+        modelReturns(answeredAbout(List.of("야간당직비"), List.of("순찰"), "20,000원입니다.",
+                evidence("S6", PATROL), evidence("S5", PATROL), evidence("S4", PATROL), evidence("S3", PATROL),
+                evidence("S2", PATROL)));
+
+        ChatAnswerResponse response = ask(PATROL_QUESTION, chunks);
+
+        assertTargetConfirmation(response, "수당 2호, 수당 3호, 수당 4호, 수당 5호");
+        assertThat(response.choices()).extracting(ChatAnswerResponse.Choice::chunkId).containsExactly(2L, 3L, 4L, 5L);
+        assertThat(response.choices()).extracting(ChatAnswerResponse.Choice::sourceOnly).containsOnly(true);
+    }
+
+    @Test
+    void 대상을_찾지_못한_확인도_응답_직전에_다시_확인한다() {
+        modelReturns(answeredAbout(List.of("순찰"), List.of("순찰 수당"), "20,000원입니다.", evidence("S1", PATROL)));
+        when(retrievalService.isStillValid(any())).thenReturn(false);
+
+        assertNoEvidence(ask(PATROL_QUESTION, patrol(1)));
+
+        verify(retrievalService).isStillValid(List.of(patrol(1)));
+    }
+
+    // 아래 출력은 모두 모델이 적은 대상도 원문에 없다
+    static Stream<String> stillNoEvidence() {
+        List<String> unknown = List.of("야간당직비");
+        List<String> known = List.of("순찰 수당");
+        return Stream.of(
+                output(unknown, List.of(evidence("S1", PATROL)), unknown, "NO_EVIDENCE", List.of(), ""),
+                answeredAbout(unknown, known, "20,000원입니다.", evidence("S1", "원문에 없는 문장")),
+                answeredAbout(unknown, known, "99,000원입니다.", evidence("S1", PATROL)),
+                answeredAbout(unknown, known, "3월 5일입니다.", evidence("S1", PATROL)),
+                answeredAbout(unknown, List.of(), "20,000원입니다.", evidence("S1", PATROL)),
+                answeredAbout(List.of(), unknown, "20,000원입니다.", evidence("S1", PATROL)),
+                answeredAbout(List.of("야간당직비", " "), known, "20,000원입니다.", evidence("S1", PATROL)),
+                answeredAbout(unknown, List.of("?"), "20,000원입니다.", evidence("S1", PATROL)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("stillNoEvidence")
+    void 판정_인용_숫자_빈_대상에_걸리면_대상이_원문에_없어도_확인하지_않는다(String modelOutput) {
+        modelReturns(modelOutput);
+
+        assertNoEvidence(ask(PATROL_QUESTION, patrol(1)));
     }
 
     @Test
@@ -154,10 +241,41 @@ class AnswerConfirmationTest extends AnswerTestSupport {
     }
 
     @Test
-    void 고른_청크에서도_모델의_대상이_원문에_없으면_유보한다() {
+    void 고른_청크에서_모델의_대상이_원문에_없으면_다시_확인하지_않고_원문을_보인다() {
         modelReturns(answeredAbout(List.of("우산"), List.of("보관함"), "3일 전까지입니다.", evidence("S1", CONTENT)));
 
+        assertOriginal(askSelected(GUEST_QUESTION, doc(1)));
+    }
+
+    @Test
+    void 고른_청크에서_근거의_대상이_원문에_없으면_원문을_보인다() {
+        modelReturns(answeredAbout(List.of("보관함"), List.of("우산"), "3일 전까지입니다.", evidence("S1", CONTENT)));
+
+        assertOriginal(askSelected(QUESTION, doc(1)));
+    }
+
+    @Test
+    void 고른_청크에서_근거의_대상이_질문과_다르면_원문을_보인다() {
+        modelReturns(answeredAbout(List.of("보관함"), List.of("사용"), "3일 전까지입니다.", evidence("S1", CONTENT)));
+
+        assertOriginal(askSelected(QUESTION, doc(1)));
+    }
+
+    @Test
+    void 고른_청크에서_대상이_비면_유보한다() {
+        modelReturns(answeredAbout(List.of(), List.of("우산"), "3일 전까지입니다.", evidence("S1", CONTENT)));
+
         assertNoEvidence(askSelected(GUEST_QUESTION, doc(1)));
+    }
+
+    @Test
+    void 대상을_찾지_못한_원문_안내도_응답_직전에_다시_확인한다() {
+        modelReturns(answeredAbout(List.of("우산"), List.of("보관함"), "3일 전까지입니다.", evidence("S1", CONTENT)));
+        when(retrievalService.isStillValid(any())).thenReturn(false);
+
+        assertNoEvidence(askSelected(GUEST_QUESTION, doc(1)));
+
+        verify(retrievalService).isStillValid(List.of(doc(1)));
     }
 
     @Test
@@ -175,6 +293,14 @@ class AnswerConfirmationTest extends AnswerTestSupport {
         assertThat(response.message()).isNull();
         assertThat(response.choices()).isEmpty();
         assertThat(response.citations()).extracting(ChatAnswerResponse.Citation::id).containsExactly("S1");
+    }
+
+    private static void assertTargetConfirmation(ChatAnswerResponse response, String titles) {
+        assertThat(response.status()).isEqualTo(AnswerStatus.NEEDS_CONFIRMATION);
+        assertThat(response.answer()).isNull();
+        assertThat(response.message()).isEqualTo(
+                "질문하신 내용에 맞는 규정인지 확인이 필요합니다. 문서에 있는 내용은 '" + titles + "'입니다. 이 내용을 볼까요?");
+        assertThat(response.citations()).isEmpty();
     }
 
     private static ChunkDocument patrol(long chunkId) {

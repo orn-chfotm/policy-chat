@@ -22,14 +22,15 @@ public record ChatAnswerResponse(
         List<Choice> choices) {
 
     private static final String CONFIRMATION_HEAD = "질문하신 용어와 문서의 용어가 다릅니다. 문서에 있는 내용은 '";
+    private static final String TARGET_CONFIRMATION_HEAD =
+            "질문하신 내용에 맞는 규정인지 확인이 필요합니다. 문서에 있는 내용은 '";
     private static final String CONFIRMATION_TAIL = "'입니다. 이 내용을 볼까요?";
 
     public ChatAnswerResponse {
         citations = List.copyOf(citations);
         choices = List.copyOf(choices);
         boolean messageValid = status == AnswerStatus.NEEDS_CONFIRMATION
-                ? message != null && message.startsWith(CONFIRMATION_HEAD) && message.endsWith(CONFIRMATION_TAIL)
-                        && message.length() > CONFIRMATION_HEAD.length() + CONFIRMATION_TAIL.length()
+                ? isConfirmation(message, CONFIRMATION_HEAD) || isConfirmation(message, TARGET_CONFIRMATION_HEAD)
                 : Objects.equals(message, status.message());
         boolean valid = messageValid && switch (status) {
             case ANSWERED -> answer != null && !answer.isBlank() && !citations.isEmpty() && choices.isEmpty();
@@ -44,6 +45,12 @@ public record ChatAnswerResponse(
             // 답과 근거는 로그에 남기지 않으므로 message에 값을 넣지 않는다
             throw new IllegalArgumentException("답변 상태 " + status + "의 형식에 맞지 않는다");
         }
+    }
+
+    // 작은따옴표 안의 말이 비어 있지 않아야 한다
+    private static boolean isConfirmation(String message, String head) {
+        return message != null && message.startsWith(head) && message.endsWith(CONFIRMATION_TAIL)
+                && message.length() > head.length() + CONFIRMATION_TAIL.length();
     }
 
     public static ChatAnswerResponse answered(String requestId, String answer, List<Citation> citations) {
@@ -78,6 +85,17 @@ public record ChatAnswerResponse(
     public static ChatAnswerResponse needsConfirmation(String requestId, List<String> terms, List<Choice> choices) {
         return new ChatAnswerResponse(requestId, AnswerStatus.NEEDS_CONFIRMATION, null,
                 CONFIRMATION_HEAD + String.join(", ", terms) + CONFIRMATION_TAIL, List.of(), choices);
+    }
+
+    /**
+     * 모델이 적은 대상을 질문이나 근거에서 찾지 못했을 때의 확인.
+     *
+     * @param titles 선택지 청크의 제목. 하나 이상
+     */
+    public static ChatAnswerResponse needsTargetConfirmation(String requestId, List<String> titles,
+            List<Choice> choices) {
+        return new ChatAnswerResponse(requestId, AnswerStatus.NEEDS_CONFIRMATION, null,
+                TARGET_CONFIRMATION_HEAD + String.join(", ", titles) + CONFIRMATION_TAIL, List.of(), choices);
     }
 
     /** 답변의 출처 하나. */

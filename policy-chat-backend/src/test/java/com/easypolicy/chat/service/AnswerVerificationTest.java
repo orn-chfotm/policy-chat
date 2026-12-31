@@ -184,7 +184,8 @@ class AnswerVerificationTest extends AnswerTestSupport {
             "수량은 １２개이다.        | 수량은 12개입니다.",
             "수량은 12개이다.         | 수량은 １２개입니다."})
     void 인용한_청크에_있는_숫자는_통과한다(String content, String answer) {
-        retrieved(doc(1, content));
+        // 질문의 이름 낱말 '신청'이 청크에 있어야 용어 비교를 지나 숫자 검사의 결과가 보인다
+        retrieved(chunk(1, 1).title("보관함 신청").content(content).manual().build());
         modelReturns(answered(answer, evidence("S1", content)));
 
         assertThat(ask().status()).isEqualTo(AnswerStatus.ANSWERED);

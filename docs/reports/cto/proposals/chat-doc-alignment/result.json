@@ -1,0 +1,5 @@
+{
+  "status": "applied",
+  "at": "2026-12-30T04:53:24.933Z",
+  "report": "[\"ad2155a931f8af962\",\"chat-target-check-docs\",[\"chat-doc-alignment\",\"chat-target-check\",\"chat-term-mapping\",\"chat-ui-module\"],[\"docs/project/ai/ollama/01-models.md\",\"docs/project/ai/rag/01-query.md\",\"docs/project/backend/01-api-contract.md\",\"docs/project/frontend/02-chat.md\",\"docs/project/infra/docker/01-deployment.md\",\"docs/project/infra/server/01-capacity.md\",\"docs/project/overview/01-overview.md\",\"docs/project/overview/03-decisions.md\",\"docs/project/quality/02-test.md\",\"policy-chat-backend/.claude/rules/config/01-properties.md\",\"policy-chat-backend/.claude/rules/exception/01-exception.md\",\"policy-chat-backend/.claude/rules/test/01-test.md\",\"policy-chat-user-frontend/.claude/rules/01-stack-and-structure.md\",\"policy-chat-user-frontend/.claude/rules/02-module-contract.md\",\"policy-chat-user-frontend/CLAUDE.md\"]]"
+}

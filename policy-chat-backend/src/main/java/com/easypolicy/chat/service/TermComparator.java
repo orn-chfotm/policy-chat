@@ -33,16 +33,21 @@ final class TermComparator {
     // 아래 목록은 이름 낱말에서 빼는 것이다. 묻는 말, 단위, 일반 낱말은 조사를 뗀 형태도 뺀다
     private static final Set<String> QUESTION_WORDS = Set.of(
             "얼마", "얼마나", "몇", "며칠", "언제", "어디", "어떻게", "어떤", "어느", "무엇", "무슨", "뭐", "누가", "누구", "왜");
-    private static final Set<String> UNIT_WORDS = Set.of("달", "시", "번", "퍼센트", "사람당");
+    private static final Set<String> UNIT_WORDS = Set.of("퍼센트", "사람당");
     private static final Set<String> GENERAL_WORDS = Set.of(
-            "것", "때", "수", "뒤", "후", "전", "안", "동안", "경우", "하루", "그", "내", "지금", "바로", "반드시", "다음",
-            "이번", "모두");
+            "동안", "경우", "하루", "지금", "바로", "반드시", "다음", "이번", "모두", "금액", "날짜", "기간", "기한");
+    // 조사를 뗀 형태도 뺀다
+    private static final Set<String> BOUND_WORDS = Set.of("것", "때");
+    // 낱말 자체이거나 SHORT_WORD_PARTICLES가 붙었을 때만 뺀다. "수도", "전과", "안과"처럼 다른 명사와 겹친다
+    private static final Set<String> SHORT_WORDS = Set.of("수", "뒤", "후", "전", "안", "그", "내", "달", "시", "번");
+    private static final List<String> SHORT_WORD_PARTICLES = List.of("에", "에는", "에서", "까지", "부터", "마다");
     // 낱말 전체가 같을 때만 뺀다. 조사를 떼고 보면 "한도"의 "한"처럼 이름 낱말까지 빠진다
     private static final Set<String> NUMBER_WORDS = Set.of("한", "두", "세", "네");
     private static final Set<String> VERB_WORDS = Set.of(
-            "있는", "없는", "하는", "되는", "받는", "받은", "받을", "준", "해도");
+            "있는", "없는", "받은", "받을", "준", "해도");
     private static final List<String> VERB_ENDINGS = List.of(
-            "하면", "되면", "려면", "으면", "해야", "해서", "하여", "나요", "가요", "까요", "했을", "었을", "았을", "렀을");
+            "하면", "되면", "려면", "으면", "해야", "해서", "하여", "나요", "가요", "까요", "했을", "었을", "았을", "렀을",
+            "하는", "되는", "받는");
     // 숫자와 단위로만 된 낱말. "35톤"처럼 목록에 없는 단위는 이름 낱말로 남는다
     private static final Pattern NUMBER_WITH_UNIT = Pattern.compile(
             "\\p{Nd}[\\p{Nd}.,]*(?:(?:만|천|억)?원|년|개월|월|주|일|시간|시|분|번|회|명|인|개|건|km|m|퍼센트|인당|명당|사람당)");
@@ -214,19 +219,30 @@ final class TermComparator {
     }
 
     private static boolean excluded(String word) {
-        return NUMBER_WORDS.contains(word) || VERB_WORDS.contains(word) || forms(word).anyMatch(form ->
-                QUESTION_WORDS.contains(form) || UNIT_WORDS.contains(form) || GENERAL_WORDS.contains(form)
+        return NUMBER_WORDS.contains(word) || VERB_WORDS.contains(word) || excludedShortWord(word)
+                || forms(word).anyMatch(form -> QUESTION_WORDS.contains(form) || UNIT_WORDS.contains(form)
+                        || GENERAL_WORDS.contains(form) || BOUND_WORDS.contains(form)
                         || VERB_ENDINGS.stream().anyMatch(form::endsWith)
                         || NUMBER_WITH_UNIT.matcher(form).matches());
     }
 
-    // 이름 낱말을 포함해 질문에서 이어진 낱말들을 붙인 글 가운데 하나라도 있으면 된다
+    private static boolean excludedShortWord(String word) {
+        return SHORT_WORDS.contains(word) || SHORT_WORD_PARTICLES.stream().anyMatch(particle -> word.endsWith(particle)
+                && SHORT_WORDS.contains(word.substring(0, word.length() - particle.length())));
+    }
+
+    // 이름 낱말을 포함해 질문에서 이어진 낱말들을 붙인 글 가운데 하나라도 있으면 된다.
+    // 마지막 낱말에서 조사를 떼어 한 글자 제외 낱말이 되는 형태는 쓰지 않는다. "시도"가 "시"로 찾아지지 않는다
     private static boolean contains(List<Segment> chunk, NameWord name) {
         List<Word> words = name.segment();
         return IntStream.rangeClosed(0, name.index()).anyMatch(start -> IntStream.range(name.index(), words.size())
                 .anyMatch(end -> {
                     String prefix = words.subList(start, end).stream().map(Word::text).collect(Collectors.joining());
-                    return forms(words.get(end).text()).anyMatch(form -> contains(chunk, prefix + form));
+                    String last = words.get(end).text();
+                    return forms(last)
+                            .filter(form -> form.equals(last)
+                                    || !SHORT_WORDS.contains(form) && !BOUND_WORDS.contains(form))
+                            .anyMatch(form -> contains(chunk, prefix + form));
                 }));
     }
 

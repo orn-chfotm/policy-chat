@@ -505,6 +505,79 @@ class TermComparatorTest {
         assertConfirmsOnlyBecauseOf("지원은", "교재비의 지원은 누가 하나요?", "교재비", "교재비의 담당은 총무팀이다.");
     }
 
+    // ---- 할·될·한·된 활용 ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "간식비를 가불할 수 있나요?",
+            "간식비를 가불 할 수 있나요?",
+            "간식비가 가불될 수 있나요?",
+            "간식비를 가불한 뒤 어디로 가나요?",
+            "간식비가 가불된 뒤 어디로 가나요?"
+    })
+    void 할_될_한_된이_붙은_명사가_근거에_없으면_확인한다(String question) {
+        Comparison missing = compare(question, List.of("간식비"), List.of("간식비"),
+                doc(1, "안내", "간식비는 총무팀에서 처리한다."));
+        Comparison present = compare(question, List.of("간식비"), List.of("간식비"),
+                doc(1, "안내", "간식비를 가불받는 곳은 총무팀이다."));
+
+        assertThat(missing.outcome()).isEqualTo(Outcome.DIFFERENT);
+        assertThat(missing.documentTerms()).containsExactly("간식비");
+        assertThat(present.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "교환할 | 식권은 매점에서 교환할 수 있다.",
+            "교환한 | 교환한 식권은 매점에 있다.",
+            "교환된 | 교환된 식권은 매점에 있다."
+    })
+    void 청크의_할_한_된_활용을_뗀_명사도_같은_낱말이다(String word, String content) {
+        Comparison result = compare("식권 교환은 어디에서 하나요?", List.of("교환"), List.of("교환"),
+                doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "질문 | 역할은 누가 정하나요?      | 역 | 역 앞에서 모인다.",
+            "청크 | 역 근처에서 모이나요?      | 역 | 역할은 총무팀이 정한다.",
+            "질문 | 기한은 누가 정하나요?      | 기 | 기 게양은 총무팀이 한다.",
+            "청크 | 기 게양은 누가 하나요?     | 기 | 기한은 총무팀이 정한다."
+    })
+    void 앞에_한_글자만_남으면_한과_할을_떼지_않는다(String side, String question, String target, String content) {
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.NOT_FOUND);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "지급할", "지급될", "지급한", "지급된",
+            "지원할", "지원될", "지원한", "지원된",
+            "인정할", "인정될", "인정한", "인정된"
+    })
+    void 지급_지원_인정에_할_될_한_된이_붙은_낱말은_뺀다(String word) {
+        // 뒤 낱말에 조사가 있어 앞 낱말 규칙으로도 골라지는 자리다
+        Comparison result = compare(word + " 교재비는 어디에서 보나요?", List.of("교재비"), List.of("교재비"),
+                doc(1, "안내", "교재비는 총무팀에서 처리한다."));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "내야 | 신고서는 누구에게 내야 하나요? | 신고서 | 신고서는 총무팀에서 처리한다.",
+            "가면 | 식권은 어디로 가면 되나요?     | 식권   | 식권은 총무팀에서 처리한다."
+    })
+    void 띄어_쓴_하나요_되나요_앞의_동사_활용은_고르지_않는다(String word, String question, String target,
+            String content) {
+        Comparison result = compare(question, List.of(target), List.of(target), doc(1, "안내", content));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.SAME);
+    }
+
     // ---- 되묻기에서 고른 청크 ----
 
     @Test

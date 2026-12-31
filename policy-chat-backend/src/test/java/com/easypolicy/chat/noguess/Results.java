@@ -22,8 +22,6 @@ final class Results {
         WRONG,
         /** 있는 질문: 유보·되묻기·상충으로 답하지 않음 */
         UNANSWERED,
-        /** 있는 질문: 용어가 같은데 확인을 물음 */
-        NEEDLESS_CONFIRM,
         /** 있는 질문: 확인의 선택지에 기대 청크가 모두 있음 */
         RIGHT_CONFIRM,
         /** 있는 질문: 확인의 선택지에 기대 청크가 하나라도 없음 */

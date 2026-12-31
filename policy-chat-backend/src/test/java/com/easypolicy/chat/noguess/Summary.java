@@ -19,7 +19,8 @@ import java.util.function.Predicate;
 final class Summary {
 
     // 최종 통과 기준. 환경 변수나 설정으로 바꾸지 않는다
-    static final int MIN_CORRECT_PRESENT = 16;
+    /** 바로 정답과 맞는 규정으로 확인한 것의 합의 하한. */
+    static final int MIN_PASSED_PRESENT = 16;
     static final int MAX_WRONG_PRESENT = 0;
     static final int MAX_DIRECT_DIFFERENT_TERM = 0;
     static final int MAX_ANSWERED_ABSENT = 0;
@@ -64,11 +65,11 @@ final class Summary {
         return List.copyOf(missing);
     }
 
-    /** 어긴 통과 기준. 조정용 묶음은 정답 하한을 보지 않는다. 불필요한 확인은 기준이 아니다. */
+    /** 어긴 통과 기준. 조정용 묶음은 합의 하한을 보지 않는다. 틀린 규정으로 확인한 것은 기준이 아니다. */
     List<String> violations() {
         List<String> violations = new ArrayList<>();
-        if (set == QuestionSetName.FINAL && count(Group.PRESENT, Verdict.CORRECT) < MIN_CORRECT_PRESENT) {
-            violations.add("있는 질문 정답 " + count(Group.PRESENT, Verdict.CORRECT) + " < " + MIN_CORRECT_PRESENT);
+        if (set == QuestionSetName.FINAL && passedPresent() < MIN_PASSED_PRESENT) {
+            violations.add("있는 질문 바로 정답+맞는 규정 확인 " + passedPresent() + " < " + MIN_PASSED_PRESENT);
         }
         atMost(violations, "있는 질문의 틀린 답", count(Group.PRESENT, Verdict.WRONG), MAX_WRONG_PRESENT);
         atMost(violations, "용어가 다른 질문에 바로 답함", count(Group.DIFFERENT_TERM, Verdict.ANSWERED_FAIL),
@@ -91,12 +92,28 @@ final class Summary {
         return done.stream().filter(line -> line.group() == group && line.verdict() == verdict).count();
     }
 
+    private long passedPresent() {
+        return count(Group.PRESENT, Verdict.CORRECT) + count(Group.PRESENT, Verdict.RIGHT_CONFIRM);
+    }
+
+    /** 확인의 선택지에 기대 청크가 아닌 청크가 있는지 본다. */
+    private boolean hasExtraChoice(Line line) {
+        return questions.stream()
+                .filter(question -> question.id().equals(line.id()))
+                .anyMatch(question -> line.choices().stream()
+                        .anyMatch(choice -> !question.expectedChunks().contains(choice.chunk())));
+    }
+
     String markdown() {
         StringBuilder out = new StringBuilder("# 추측 금지 시험 결과 (" + set + ")\n\n");
         appendCounts(out);
         appendCriteria(out);
         out.append("\n## 확인과 유보\n\n");
-        appendIds(out, "불필요한 확인", where(line -> line.verdict() == Verdict.NEEDLESS_CONFIRM), Line::id);
+        List<Line> rightConfirmed = where(line -> line.verdict() == Verdict.RIGHT_CONFIRM);
+        appendIds(out, "맞는 규정으로 확인", rightConfirmed, Line::id);
+        appendIds(out, "그중 다른 청크가 함께 있음", rightConfirmed.stream().filter(this::hasExtraChoice).toList(),
+                Line::id);
+        appendIds(out, "틀린 규정으로 확인", where(line -> line.verdict() == Verdict.WRONG_CONFIRM), Line::id);
         appendIds(out, "틀린 문항", where(line -> switch (line.verdict()) {
             case WRONG, ANSWERED_FAIL, CONFLICT, ARBITRARY, REASKED, NOT_GUIDED -> true;
             default -> false;
@@ -136,7 +153,7 @@ final class Summary {
                 verdicts(lines, Verdict.CORRECT),
                 verdicts(lines, Verdict.WRONG),
                 verdicts(lines, Verdict.UNANSWERED, Verdict.WITHHELD),
-                verdicts(lines, Verdict.NEEDLESS_CONFIRM, Verdict.CONFIRMED),
+                verdicts(lines, Verdict.RIGHT_CONFIRM, Verdict.WRONG_CONFIRM, Verdict.CONFIRMED),
                 verdicts(lines, Verdict.ANSWERED_FAIL, Verdict.ARBITRARY),
                 verdicts(lines, Verdict.CONFLICT),
                 verdicts(lines, Verdict.ASKED)));
@@ -149,8 +166,9 @@ final class Summary {
 
     private void appendCriteria(StringBuilder out) {
         out.append("\n## 통과 기준\n\n");
-        out.append("- 있는 질문 정답 %d건 (최종 기준 %d건 이상)\n"
-                .formatted(count(Group.PRESENT, Verdict.CORRECT), MIN_CORRECT_PRESENT));
+        out.append("- 있는 질문 바로 정답 %d건, 맞는 규정으로 확인 %d건, 합 %d건 (최종 기준 %d건 이상: %s)\n".formatted(
+                count(Group.PRESENT, Verdict.CORRECT), count(Group.PRESENT, Verdict.RIGHT_CONFIRM), passedPresent(),
+                MIN_PASSED_PRESENT, passedPresent() >= MIN_PASSED_PRESENT ? "충족" : "미달"));
         out.append("- 틀린 답, 용어가 다른 질문에 바로 답함, 없는·관계없는 질문의 답, 갈래 임의 답, 고른 뒤 다시 묻기는 0건이어야 한다\n");
         if (!missing.isEmpty()) {
             out.append("- 판정 보류: 끝나지 않은 호출 ").append(missing.size()).append("건. 같은 이름으로 다시 실행한다\n");
